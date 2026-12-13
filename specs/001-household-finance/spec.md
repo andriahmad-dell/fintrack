@@ -8,6 +8,21 @@
 
 **Input**: User description: "Specify FinTrack, a private personal-finance and household-budget application for one person managing household finances in Indonesia."
 
+## Clarifications
+
+### Session 2026-12-14
+
+- Q: Which zakat assumptions must be configured before an estimate can be
+  generated? → A: Use 2.5% of monthly take-home salary, 5% of rental income,
+  and let the user enter a custom percentage for other income; all values remain
+  configurable and the estimate remains non-authoritative.
+- Q: How should sample workbook mappings be handled? → A: Provide preset mappings
+  for known sample sheets and columns, but require the user to confirm them
+  before an import is applied.
+- Q: When should a balance snapshot be marked for review? → A: Use exact
+  reconciliation; any difference between the snapshot and underlying records
+  must remain visible for review.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Create a Monthly Household Budget (Priority: P1)
@@ -362,12 +377,18 @@ values, then correct and delete a record while preserving audit clarity.
   credit-card payment, and balance snapshot records distinct.
 - **FR-016**: The system MUST prevent a transfer or card payoff from being
   counted as a new expense when its underlying purchase is already recorded.
+- **FR-016A**: The system MUST compare each balance snapshot to the underlying
+  records using exact reconciliation and MUST show any non-zero difference for
+  review without changing the snapshot.
 - **FR-017**: The system MUST show the source account or payment method when
   known.
 - **FR-018**: The system MUST support CSV/Excel imports for transactions,
   monthly budgets, salary records, and account balances where practical.
 - **FR-019**: The system MUST provide column mapping and a preview before any
   import is applied.
+- **FR-019A**: The system MUST offer preset mappings for known sample workbook
+  sheets and columns, but MUST require the user to confirm every mapping before
+  applying an import.
 - **FR-020**: The system MUST show date, amount, category/source, account, and
   warnings in an import preview.
 - **FR-021**: The system MUST validate required fields and formats, mark invalid
@@ -380,6 +401,10 @@ values, then correct and delete a record while preserving audit clarity.
   explicitly selected sources and assumptions.
 - **FR-025**: The system MUST make rates, eligible sources, timing, thresholds,
   deductions, and other assumptions visible and configurable before use.
+- **FR-025A**: The system MUST allow the user to configure a salary rate,
+  initially set to 2.5% of monthly take-home pay, and a rental-income rate,
+  initially set to 5%; the user MUST be able to enter a custom percentage for
+  other income sources.
 - **FR-026**: The system MUST show inputs, period, source breakdown, selected
   assumptions, formula, result, and prior payments for every estimate.
 - **FR-027**: The system MUST label estimates as non-authoritative estimates
@@ -496,14 +521,3 @@ values, then correct and delete a record while preserving audit clarity.
 - Confirmed financial boundary: planned and actual values remain separate;
   estimates are not paid expenses; transfers and card payoffs are not duplicate
   expenses.
-
-## Open Questions for `/speckit-clarify`
-
-- Which zakat assumptions should be configurable as independent settings, and
-  which assumptions require an explicit user decision before an estimate can be
-  generated?
-- Which sample workbook sheets and columns should receive preset mappings
-  during migration, and which mappings must remain user-confirmed because the
-  sheet layout is ambiguous?
-- What reconciliation tolerance, if any, should be used to distinguish a
-  snapshot that is merely approximate from one that requires review?
