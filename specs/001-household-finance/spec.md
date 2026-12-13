@@ -1,0 +1,509 @@
+# Feature Specification: FinTrack Household Finance
+
+**Feature Branch**: `[001-household-finance]`
+
+**Created**: 2026-12-14
+
+**Status**: Draft
+
+**Input**: User description: "Specify FinTrack, a private personal-finance and household-budget application for one person managing household finances in Indonesia."
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Create a Monthly Household Budget (Priority: P1)
+
+The user creates a monthly budget with named line items, assigns categories,
+and records planned amounts separately from actual spending.
+
+**Why this priority**: A monthly budget is the primary workflow and establishes
+the reporting period for the rest of the application.
+
+**Independent Test**: Create a budget for a month, add planned and actual
+values, and verify that the budget remains unchanged when actual values change.
+
+**Acceptance Scenarios**:
+
+1. **Given** no budget exists for a selected month, **When** the user creates a
+   budget and adds line items with planned IDR amounts and categories, **Then**
+   the application saves the month, categories, and planned amounts.
+2. **Given** a monthly budget exists, **When** the user records actual spending,
+   **Then** the application shows planned, actual, and variance values without
+   changing the planned amount.
+3. **Given** a budget has a zero planned amount, **When** the user records an
+   actual amount, **Then** the application shows the actual amount and variance
+   without rejecting the record.
+4. **Given** a budget exists, **When** the user revisits a prior month, **Then**
+   the saved budget and actual values remain available for that month.
+
+---
+
+### User Story 2 - Record and Settle a Bill (Priority: P1)
+
+The user records recurring and one-time bills, tracks unpaid or overdue items,
+and settles them in the month when payment occurs.
+
+**Why this priority**: Bills are the most frequent household workflow and must
+remain distinguishable from budget planning.
+
+**Independent Test**: Create a recurring bill, leave it unpaid, then settle it
+in a later month and verify both the due-period and payment-period results.
+
+**Acceptance Scenarios**:
+
+1. **Given** a recurring bill is configured, **When** the user records a due
+   date, status, category, and optional notes, **Then** the application saves
+   the bill without requiring a paid date or actual amount.
+2. **Given** an unpaid bill is past its due date, **When** the user views the
+   month, **Then** the bill is identified as overdue or unpaid.
+3. **Given** a bill due in one month is paid in a later month, **When** the user
+   settles it, **Then** the application preserves the due month and payment
+   month and reports the payment in the payment month.
+4. **Given** a recurring bill has prior history, **When** the user marks it
+   changed, paused, or no longer active, **Then** prior-month records remain
+   available and future occurrences follow the selected status.
+5. **Given** a bill is settled, **When** the user enters an actual amount,
+   payment method/account, paid date, and notes, **Then** the application
+   records the settlement and links it to the bill when applicable.
+
+---
+
+### User Story 3 - Enter Variable Salary Details (Priority: P1)
+
+The user records a monthly salary with available components and identifies
+any mismatch between component totals and take-home pay.
+
+**Why this priority**: Salary is a primary income source and the sample
+workflow contains variable components.
+
+**Independent Test**: Enter a salary with variable components and take-home pay,
+then verify component preservation and mismatch review.
+
+**Acceptance Scenarios**:
+
+1. **Given** a pay period is selected, **When** the user enters a salary with
+   available components, **Then** the application saves only the components
+   supplied and preserves their meaning.
+2. **Given** component values and take-home pay are both entered, **When** their
+   calculated relationship does not match, **Then** the application flags the
+   mismatch for review without changing either value.
+3. **Given** a salary has zero or variable pay, **When** the user enters zero,
+   positive, or negative adjustment components where supported, **Then** the
+   application saves the values and explains any validation restriction.
+4. **Given** a salary record exists, **When** the user adds optional pay-period,
+   received-date, source, fiscal metadata, or notes, **Then** the application
+   preserves the supplied metadata without requiring an employer-specific
+   fiscal calendar.
+5. **Given** a salary summary exists, **When** the user opens its component
+   detail, **Then** the application shows the link between the summary and its
+   component records.
+
+---
+
+### User Story 4 - Record Other Income (Priority: P1)
+
+The user records rental income and other user-defined income sources with
+period, received date, source, and optional notes.
+
+**Why this priority**: Other income affects cash flow and zakat-estimate
+inputs, but must remain separate from salary.
+
+**Independent Test**: Add rental and custom income records, then verify their
+source, period, and received date in monthly and annual reports.
+
+**Acceptance Scenarios**:
+
+1. **Given** the user selects another income source, **When** the user enters
+   amount, period, received date, source, and notes, **Then** the application
+   saves the record as income distinct from salary.
+2. **Given** the user needs a new source, **When** the user defines a source
+   name, **Then** the application allows that source to be selected later.
+3. **Given** income is received in a later month than its earning period,
+   **When** the user saves it, **Then** the application preserves both period
+   and received date and identifies the reporting basis used.
+
+---
+
+### User Story 5 - Reconcile Accounts and Balance Snapshots (Priority: P1)
+
+The user defines accounts, records opening/current balances, and compares
+dated snapshots without double counting transfers or card payments.
+
+**Why this priority**: Account reconciliation is essential for accurate
+balances and prevents misleading cash-flow totals.
+
+**Independent Test**: Create multiple accounts, add snapshots, and verify that
+transfers and card payments are shown as movements rather than new expenses.
+
+**Acceptance Scenarios**:
+
+1. **Given** the user defines bank, cash, or card accounts, **When** the user
+   enters opening or current balances, **Then** the application stores the
+   account and balance with its date.
+2. **Given** multiple dated snapshots exist for an account, **When** the user
+   reviews them, **Then** the application shows each snapshot and its date
+   without replacing prior snapshots.
+3. **Given** an account transfer is recorded, **When** the user reviews cash
+   flow, **Then** the transfer is shown as a movement between accounts and not
+   as income or expense.
+4. **Given** a card payment and its underlying purchases are both recorded,
+   **When** the user reviews the period, **Then** the application avoids
+   counting the card payment as another expense.
+5. **Given** a snapshot does not reconcile to the underlying records,
+   **When** the user reviews it, **Then** the application identifies the
+   difference and leaves the snapshot unchanged for investigation.
+
+---
+
+### User Story 6 - Import CSV/Excel Records Safely (Priority: P1)
+
+The user selects a CSV/Excel file, maps columns, previews records, resolves
+warnings, and applies only an approved import.
+
+**Why this priority**: Safe migration from existing spreadsheets is a core
+reason for adopting FinTrack.
+
+**Independent Test**: Import a file with valid, invalid, and duplicate rows,
+then verify that only the approved rows are saved and all warnings are visible.
+
+**Acceptance Scenarios**:
+
+1. **Given** a user-selected file is opened, **When** the user maps source
+   columns to supported fields, **Then** the application shows a preview with
+   date, amount, category/source, account, and warnings.
+2. **Given** required fields are missing or malformed, **When** the preview is
+   generated, **Then** the application marks affected rows and does not save
+   them automatically.
+3. **Given** invalid rows are present, **When** the user corrects, skips, or
+   cancels them, **Then** the application applies only the explicitly approved
+   rows and explains any omitted rows.
+4. **Given** a likely duplicate file or row is detected, **When** the user
+   reviews the import, **Then** the application asks for a decision before
+   saving duplicates.
+5. **Given** a file contains ambiguous or irregular sheet layouts, **When** the
+   user reviews the mapping, **Then** the application does not silently infer
+   ambiguous columns or partially import the file.
+6. **Given** an import is applied, **When** the user audits a saved record,
+   **Then** the application provides original values or source-row context when
+   useful.
+
+---
+
+### User Story 7 - Review Dashboard and Reports (Priority: P1)
+
+The user reviews monthly, ranged, and annual reports with explicit reporting
+periods and drill-down to underlying records.
+
+**Why this priority**: Reports must turn saved records into understandable
+household-finance decisions.
+
+**Independent Test**: Create records across months, select a period, and verify
+that every displayed total has an explicit basis and can be drilled down.
+
+**Acceptance Scenarios**:
+
+1. **Given** records exist for a selected month, **When** the user opens the
+   dashboard, **Then** the application shows income, actual spending,
+   budget-versus-actual, net cash flow, category spending, snapshots, goals,
+   and estimated versus paid contributions.
+2. **Given** a report is displayed, **When** the user examines a total, **Then**
+   the application identifies whether the period uses due date, payment date,
+   earning period, received date, or snapshot date.
+3. **Given** a chart or total is shown, **When** the user drills into it,
+   **Then** the application lists the underlying saved records.
+4. **Given** multiple months exist, **When** the user compares periods or views
+   an annual summary, **Then** the application presents consistent totals and
+   period labels.
+5. **Given** planned and actual amounts differ, **When** the user reviews the
+   report, **Then** planned amounts are distinguishable from cash that moved.
+
+---
+
+### User Story 8 - Create and Track a Financial Goal (Priority: P2)
+
+The user creates, edits, archives, and tracks goals with target amounts,
+target dates, and progress entries.
+
+**Why this priority**: Goal tracking is valuable but depends on core income,
+expense, and account records.
+
+**Independent Test**: Create a goal, add contributions, and verify progress,
+remaining amount, and archive behavior.
+
+**Acceptance Scenarios**:
+
+1. **Given** the user creates a goal, **When** the user enters a target amount,
+   target date, and name, **Then** the application saves the goal.
+2. **Given** a goal exists, **When** the user records contributions, **Then**
+   the application shows progress and remaining amount without changing the
+   target.
+3. **Given** a goal is no longer active, **When** the user archives it, **Then**
+   its history remains available and it is excluded from active goal views.
+
+---
+
+### User Story 9 - Configure and Review a Zakat Estimate (Priority: P2)
+
+The user selects eligible income sources and assumptions, reviews the estimate,
+and keeps the estimate separate from actual contributions.
+
+**Why this priority**: Zakat estimates are requested but must remain
+configurable and non-authoritative.
+
+**Independent Test**: Configure a source and rate, generate an estimate, and
+verify that inputs, assumptions, formula, period, and result are visible.
+
+**Acceptance Scenarios**:
+
+1. **Given** no rate or source is selected, **When** the user tries to generate
+   an estimate, **Then** the application prevents calculation and explains the
+   missing selection.
+2. **Given** salary and other income sources are available, **When** the user
+   selects eligible sources, **Then** the application uses only the selected
+   sources for the estimate.
+3. **Given** an estimate is generated, **When** the user reviews it, **Then**
+   the application shows inputs, period, source breakdown, assumptions,
+   formula, result, and prior payments applied.
+4. **Given** the user changes a rate, threshold, deduction, timing, or eligible
+   source, **When** the estimate is recalculated, **Then** the application
+   preserves the prior estimate or clearly identifies the changed assumption.
+5. **Given** an estimate exists, **When** the user reviews it, **Then** the
+   application labels it as an estimate for review and not a religious ruling,
+   official advice, or determination of what is owed.
+
+---
+
+### User Story 10 - Record a Contribution and Correct Records (Priority: P2)
+
+The user records actual zakat or other giving separately from estimates and
+can correct or delete an owned record.
+
+**Why this priority**: Actual contributions must not be confused with estimates,
+and user control is required for sensitive financial data.
+
+**Independent Test**: Record a contribution, verify estimate-versus-paid
+values, then correct and delete a record while preserving audit clarity.
+
+**Acceptance Scenarios**:
+
+1. **Given** the user records a contribution, **When** the user enters amount,
+   date, category, account/payment method, and notes, **Then** the application
+   saves it as an actual contribution rather than an estimate.
+2. **Given** an estimate exists, **When** actual contributions are applied,
+   **Then** the application shows estimated, paid, and remaining amounts
+   separately.
+3. **Given** the user records infaq, sadaqah, or waqf, **When** the user views
+   giving, **Then** the application keeps these categories distinct from an
+   unpaid zakat estimate.
+4. **Given** the user owns a record, **When** the user corrects a value,
+   **Then** the application saves the correction and explains any changed
+   financial effect.
+5. **Given** the user owns a record, **When** the user deletes it, **Then** the
+   application removes it from active reports and confirms the deletion
+   without exposing another user's data.
+
+---
+
+### Edge Cases
+
+- An unpaid or late bill remains visible as overdue and does not become a
+  paid expense.
+- A bill paid in a later month is reported in the payment month while its due
+  month remains preserved.
+- A salary can have zero pay, variable components, or a component value that
+  does not reconcile to take-home pay.
+- An import contains missing, malformed, ambiguous, or extra fields.
+- An import contains likely duplicate files or rows and requires a user decision.
+- A transfer or credit-card payment is not counted as a new expense when the
+  underlying purchase is already recorded.
+- A balance snapshot does not reconcile to underlying records; the difference
+  remains visible and the snapshot is not silently adjusted.
+- A zakat estimate has no selected rate or source and cannot be generated.
+- A report period has no records, or has records using different date bases.
+- A correction or deletion changes report totals and must be reflected
+  consistently across views.
+- A user tries to access another user's record or place private data in a
+  public-facing URL or routine log.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+- **FR-001**: The system MUST allow one authenticated user to create, edit, and
+  review monthly budgets with named line items, categories, and planned IDR
+  amounts.
+- **FR-002**: The system MUST store planned and actual amounts separately and
+  show their variance without overwriting the planned amount.
+- **FR-003**: The system MUST support recurring bills, one-time expenses,
+  irregular household spending, and planned giving with category and notes.
+- **FR-004**: The system MUST capture bill due date, paid date, actual amount,
+  payment method/account, status, and notes when supplied.
+- **FR-005**: The system MUST allow recurring bills to be changed, paused, or
+  made inactive without losing prior-month history.
+- **FR-006**: The system MUST preserve due month and payment month separately
+  and identify the period basis used in reports.
+- **FR-007**: The system MUST record salary and other income with period,
+  received date, source, and optional notes.
+- **FR-008**: The system MUST support variable salary components where supplied,
+  including base salary, commission, allowances, bonuses/holiday pay, claims,
+  benefits/perquisites, tax allowance, employee/employer contributions, income
+  tax, other deductions, and take-home pay.
+- **FR-009**: The system MUST preserve a link between salary summaries and
+  component records and flag mismatches without changing either value.
+- **FR-010**: The system MUST allow a stored payslip image/PDF to be optional.
+- **FR-011**: The system MUST support manually entered and user-provided
+  spreadsheet salary records.
+- **FR-012**: The system MUST allow user-defined income sources and preserve
+  fiscal-year or quarter metadata when supplied.
+- **FR-013**: The system MUST allow accounts to be defined and opening/current
+  balances to be entered or imported with dates.
+- **FR-014**: The system MUST preserve dated account balance snapshots without
+  replacing prior snapshots.
+- **FR-015**: The system MUST keep income, expense, account transfer,
+  credit-card payment, and balance snapshot records distinct.
+- **FR-016**: The system MUST prevent a transfer or card payoff from being
+  counted as a new expense when its underlying purchase is already recorded.
+- **FR-017**: The system MUST show the source account or payment method when
+  known.
+- **FR-018**: The system MUST support CSV/Excel imports for transactions,
+  monthly budgets, salary records, and account balances where practical.
+- **FR-019**: The system MUST provide column mapping and a preview before any
+  import is applied.
+- **FR-020**: The system MUST show date, amount, category/source, account, and
+  warnings in an import preview.
+- **FR-021**: The system MUST validate required fields and formats, mark invalid
+  rows, and allow correction, skip, or cancel without partial automatic import.
+- **FR-022**: The system MUST detect likely duplicate files or rows and ask
+  before importing duplicates.
+- **FR-023**: The system MUST preserve original values or source-row context
+  where useful for auditing.
+- **FR-024**: The system MUST generate income-zakat estimates only from
+  explicitly selected sources and assumptions.
+- **FR-025**: The system MUST make rates, eligible sources, timing, thresholds,
+  deductions, and other assumptions visible and configurable before use.
+- **FR-026**: The system MUST show inputs, period, source breakdown, selected
+  assumptions, formula, result, and prior payments for every estimate.
+- **FR-027**: The system MUST label estimates as non-authoritative estimates
+  for the user's review.
+- **FR-028**: The system MUST record actual zakat and other giving payments
+  separately from estimates.
+- **FR-029**: The system MUST show estimated, paid, and remaining amounts
+  distinctly.
+- **FR-030**: The system MUST allow goals with target amount, target date,
+  contributions, progress, editing, and archiving.
+- **FR-031**: The system MUST provide monthly, ranged, and annual reports with
+  income, actual spending, budget-versus-actual, net cash flow, category
+  spending, account snapshots, goals, and estimated-versus-paid contributions.
+- **FR-032**: The system MUST identify the date or period basis for each report
+  total and allow drill-down to underlying records.
+- **FR-033**: The system MUST compare periods and keep report totals consistent
+  with saved records.
+- **FR-034**: The system MUST require authentication and prevent access to
+  another user's records.
+- **FR-035**: The system MUST validate user input and provide understandable
+  errors without exposing private data in URLs, routine logs, or public pages.
+- **FR-036**: The system MUST allow the user to correct and delete owned records.
+- **FR-037**: The system MUST collect only information needed for the requested
+  functions.
+- **FR-038**: The system MUST NOT connect to banks, scrape bank sites, request
+  bank login credentials, provide tax or investment advice, or provide
+  religious rulings.
+
+### Key Entities *(include if feature involves data)*
+
+- **Monthly Budget**: A reporting month containing named planned line items,
+  categories, and separately recorded actual values.
+- **Bill**: A recurring or one-time commitment with due date, status, actual
+  amount, paid date, payment account/method, and notes.
+- **Income Record**: A salary or other-income record with period, received
+  date, source, amount, and optional metadata.
+- **Salary Component**: A named component of a salary record, including
+  earnings, allowances, contributions, deductions, or take-home pay.
+- **Account**: A bank, cash, or card account with a name and balance history.
+- **Transaction**: A dated income, expense, transfer, or card-payment record
+  linked to an account when known.
+- **Balance Snapshot**: A dated account balance checkpoint that remains
+  separate from transactions.
+- **Import Batch**: A user-selected file, mapping, preview, validation result,
+  and approved row set.
+- **Zakat Estimate**: A non-authoritative estimate with selected sources,
+  assumptions, formula, period, inputs, result, and prior payments.
+- **Contribution**: An actual zakat, infaq, sadaqah, waqf, or other giving
+  payment with date, amount, category, account/payment method, and notes.
+- **Goal**: A named target with amount, target date, progress entries, status,
+  and archive state.
+- **Report Period**: A selected month, range, or annual period with an explicit
+  date basis.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: At least 95% of users can create a monthly budget with line items,
+  planned amounts, and categories without assistance.
+- **SC-002**: At least 95% of users can record and settle a bill, including
+  cross-month payment, without assistance.
+- **SC-003**: At least 95% of users can enter a variable salary with component
+  details and identify a mismatch for review.
+- **SC-004**: At least 90% of users can complete a CSV/Excel import preview,
+  resolve invalid rows, and approve a valid import without assistance.
+- **SC-005**: 100% of generated reports identify the date/period basis and
+  provide drill-down to the underlying saved records.
+- **SC-006**: 100% of account transfers and card payoffs are classified without
+  duplicate expense counting in tested scenarios.
+- **SC-007**: 100% of tested authorization scenarios prevent access to another
+  user's financial records.
+- **SC-008**: 100% of tested zakat estimates show selected sources, assumptions,
+  formula, period, result, and non-authoritative labeling.
+- **SC-009**: At least 90% of users can create a goal and record progress without
+  assistance.
+- **SC-010**: At least 90% of users can correct or delete an owned record and
+  verify that report totals update consistently.
+- **SC-011**: 100% of tested invalid or duplicate import scenarios are blocked
+  from automatic saving and require explicit user action.
+- **SC-012**: Users can complete a monthly review of income, bills, budgets,
+  accounts, goals, and giving in 10 minutes or less in a representative
+  workflow.
+
+## Assumptions
+
+- The first release serves one authenticated person managing household
+  finances in Indonesia.
+- The initial currency is Indonesian rupiah (IDR), and no automatic currency
+  conversion or exchange-rate inference is required.
+- Manual entry and user-provided CSV/Excel imports are the initial data-entry
+  methods.
+- Existing Excel workbooks and payslip PDFs are examples of workflow and
+  record structure, not policy or authoritative calculation rules.
+- A stored payslip image/PDF is optional and not needed to complete salary
+  entry.
+- User-selected reporting periods are explicit; due month, payment month,
+  earning period, received date, and snapshot date may differ.
+- The application does not require direct bank access or bank login credentials.
+- Exact runtime, hosting, and deployment constraints are deferred to planning.
+
+## Confirmed Requirements and Boundaries
+
+- Confirmed scope: one-person household finances, IDR, monthly budgets,
+  recurring/one-time bills, salary and other income, accounts and snapshots,
+  safe spreadsheet imports, goals, dashboard/reports, and configurable zakat
+  estimates with actual contributions.
+- Confirmed exclusions: direct bank integrations, automatic bank scraping,
+  investment trading, tax filing, multi-user collaboration, tax advice,
+  investment advice, and religious rulings.
+- Confirmed privacy boundary: authentication and authorization are mandatory;
+  private financial data must not appear in public URLs, routine logs, analytics,
+  or public pages.
+- Confirmed financial boundary: planned and actual values remain separate;
+  estimates are not paid expenses; transfers and card payoffs are not duplicate
+  expenses.
+
+## Open Questions for `/speckit-clarify`
+
+- Which zakat assumptions should be configurable as independent settings, and
+  which assumptions require an explicit user decision before an estimate can be
+  generated?
+- Which sample workbook sheets and columns should receive preset mappings
+  during migration, and which mappings must remain user-confirmed because the
+  sheet layout is ambiguous?
+- What reconciliation tolerance, if any, should be used to distinguish a
+  snapshot that is merely approximate from one that requires review?
