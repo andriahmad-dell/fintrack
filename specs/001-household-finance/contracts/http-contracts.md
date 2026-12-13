@@ -1,0 +1,64 @@
+# HTTP Contract Outline
+
+These contracts describe user-visible behavior and validation outcomes without
+selecting a framework or implementation language. All requests require
+authentication and server-side ownership authorization.
+
+## Common Rules
+
+- All monetary values are exact IDR amounts with explicit currency.
+- Errors identify the field or row and never expose private data.
+- State-changing requests require authorization and request protection.
+- Read responses include the reporting period or date basis when relevant.
+
+## Budgets and Bills
+
+- `POST /budgets` creates a monthly budget and planned line items.
+- `PUT /budgets/{id}` edits planned values without changing actual values.
+- `POST /bills` creates a recurring or one-time bill.
+- `POST /bills/{id}/settlements` records a payment in the payment month.
+- `POST /bills/{id}/status` changes status without deleting history.
+
+## Income and Accounts
+
+- `POST /income` creates salary or other income.
+- `POST /income/{id}/components` adds salary components.
+- `POST /accounts` creates a bank, cash, or card account.
+- `POST /accounts/{id}/snapshots` adds a dated balance snapshot.
+- `POST /transactions` creates income, expense, transfer, or card payment.
+
+## Imports
+
+- `POST /imports` uploads a user-selected CSV/Excel file.
+- `POST /imports/{id}/mapping` confirms source-to-field mappings.
+- `GET /imports/{id}/preview` returns rows, warnings, duplicates, and source
+  context.
+- `POST /imports/{id}/approval` atomically saves only approved rows.
+
+Approval fails when required rows are unresolved, duplicates are unreviewed,
+or the preview is stale.
+
+## Reports and Goals
+
+- `GET /reports?period=...&basis=...` returns totals and drill-down links.
+- `GET /reports/{id}/records` returns underlying saved records.
+- `POST /goals` creates a goal.
+- `POST /goals/{id}/contributions` records progress.
+- `POST /goals/{id}/archive` archives without deleting history.
+
+## Zakat and Contributions
+
+- `POST /zakat/settings` saves configurable rates and assumptions.
+- `POST /zakat/estimates` generates an estimate from selected sources.
+- `POST /contributions` records an actual contribution.
+
+An estimate response includes inputs, period, source breakdown, assumptions,
+formula, result, prior payments, and non-authoritative labeling.
+
+## Corrections and Deletion
+
+- `PUT /records/{id}` applies a correction and explains financial effects.
+- `DELETE /records/{id}` removes the owned record from active reports.
+
+Both operations require ownership authorization and preserve any audit context
+needed to explain the change.
