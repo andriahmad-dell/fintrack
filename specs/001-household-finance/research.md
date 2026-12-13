@@ -64,6 +64,31 @@ The implementation must retain all assumptions and show the formula and inputs.
 - Hard-coded rates: rejected because the user can change rates.
 - Religious ruling or official advice: rejected by the constitution and spec.
 
+## Decision: Preserve any existing CSS/JavaScript stack, but none exists here
+
+**Rationale**: The repository snapshot contains no CSS, JavaScript, package
+manifest, or frontend configuration. The responsive interface must therefore
+preserve existing conventions if they appear later, but no framework or asset
+pipeline is selected from assumptions.
+
+**Alternatives considered**:
+- Assume a frontend framework: rejected because no existing stack exists.
+- Add a framework without verified compatibility: rejected by the constitution.
+- Use native iOS/Android: rejected by the clarified responsive-web requirement.
+
+## Open Decisions Before Implementation
+
+- Approved CSS/JavaScript approach, if the repository remains without an
+  existing stack.
+- Profile-photo formats and maximum file size.
+- Password policy and whether password change revokes other sessions.
+- Masking format and validation rule for bank/wallet identifiers.
+- Formal accessibility standard and representative browser/viewport matrix.
+- Logo source, brand colors, and required export formats.
+
+These choices are intentionally unresolved and must be decided or documented
+as constraints before implementation; they must not be guessed.
+
 ## Validation Gates Before Implementation
 
 The following facts are intentionally unresolved until the project owner

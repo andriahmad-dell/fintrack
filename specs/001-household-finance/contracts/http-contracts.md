@@ -23,9 +23,24 @@ authentication and server-side ownership authorization.
 
 - `POST /income` creates salary or other income.
 - `POST /income/{id}/components` adds salary components.
-- `POST /accounts` creates a bank, cash, or card account.
+- `POST /accounts` creates a bank, cash, card, or digital-wallet account.
 - `POST /accounts/{id}/snapshots` adds a dated balance snapshot.
 - `POST /transactions` creates income, expense, transfer, or card payment.
+
+Bank and digital-wallet account requests accept only a provider/name and a
+safe masked identifier. Requests containing a full identifier, banking
+password, PIN, or full payment credential are rejected.
+
+## Profile
+
+- `GET /profile` returns the authenticated user's profile and private-photo
+  reference.
+- `POST /profile/photo` validates and replaces a profile photo.
+- `DELETE /profile/photo` removes the active profile photo.
+- `POST /profile/password` re-authenticates and changes the password.
+
+Photo requests reject malformed, unsafe, or unsupported files. Password
+responses never include password values or secrets.
 
 ## Imports
 

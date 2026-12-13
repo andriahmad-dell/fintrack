@@ -42,8 +42,27 @@ placed in URLs or routine logs.
 
 ### Account
 
-- `id`, `owner_id`, `name`, `account_type`, `opening_balance`, `opening_date`
-- Account types: bank, cash, or card.
+- `id`, `owner_id`, `name`, `provider`, `account_type`, `identifier_masked`
+- `opening_balance`, `opening_date`, `status`
+- Account types: bank, cash, card, or digital_wallet.
+- Validation: bank and digital-wallet accounts require a safe masked identifier;
+  no full identifier, banking password, PIN, or full payment credential is
+  stored.
+
+### UserProfile
+
+- `id`, `owner_id`, `display_name`, `photo_reference`, `photo_status`
+- `password_hash`, `password_updated_at`
+- Validation: password values are stored only as a secure hash; profile-photo
+  references are private and never exposed as public URLs.
+
+### ProfilePhoto
+
+- `id`, `owner_id`, `storage_key`, `mime_type`, `size_bytes`, `checksum`
+- `status`
+- Validation: only approved image files are accepted; exact formats and size
+  limit remain a planning decision. Unsafe metadata and executable content
+  are rejected.
 
 ### Transaction
 
@@ -96,13 +115,17 @@ placed in URLs or routine logs.
 ## Relationships
 
 - One owner has many budgets, bills, income records, accounts, transactions,
-  snapshots, import batches, estimates, contributions, and goals.
+  snapshots, import batches, estimates, contributions, goals, and profile
+  photos.
+- One user profile belongs to one owner and may reference one active photo.
 - A salary income record has many salary components.
 - A transaction may reference one account or two accounts for a transfer.
 - A balance snapshot belongs to one account.
 - An import batch approves many source rows but does not replace source context.
 - A zakat estimate references selected income records and prior contributions.
 - A goal has many dated contribution entries.
+- A profile photo belongs to one owner and is never exposed through a public
+  URL.
 
 ## Required Consistency Rules
 
@@ -111,3 +134,7 @@ placed in URLs or routine logs.
 - Report totals are derived from saved records and expose their date basis.
 - A transfer or card payment is classified once and is not double counted.
 - Actuals, planned values, estimates, and paid contributions remain distinct.
+- Profile-photo files and password hashes are private and never placed in
+  routine logs or public URLs.
+- Account identifiers are masked before storage and credential fields are
+  rejected.

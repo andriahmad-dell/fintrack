@@ -33,6 +33,6 @@
 
 ## Notes
 
-- Open questions are intentionally listed for `/speckit-clarify` and do not
-  block specification quality validation.
+- Open questions are intentionally listed for planning and do not block
+  specification quality validation.
 - Runtime, hosting, and deployment choices remain deferred to `/speckit-plan`.

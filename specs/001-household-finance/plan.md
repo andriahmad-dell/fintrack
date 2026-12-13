@@ -8,7 +8,9 @@
 Build a private, one-person household-finance web application for manual entry
 and reviewed CSV/Excel imports. The application will preserve planned and actual
 financial values, report in explicit periods, reconcile account snapshots,
-and generate configurable, non-authoritative zakat estimates.
+and generate configurable, non-authoritative zakat estimates. It will provide a
+polished branded responsive interface, secure profile management, and multiple
+bank-account/digital-wallet records with masked identifiers.
 
 The implementation direction is PHP with MySQL, local development through
 Laragon, and deployment to the user's Hostinger plan. Exact runtime versions,
@@ -20,24 +22,27 @@ validation constraints rather than assumptions.
 **Language/Version**: PHP; exact version to verify against Laragon and Hostinger
 
 **Primary Dependencies**: Minimal PHP standard-library implementation; any
-framework or spreadsheet library requires verified compatibility
+framework or spreadsheet library requires verified compatibility. No existing
+CSS/JavaScript stack or manifest was found in the repository snapshot.
 
 **Storage**: MySQL; exact engine/version and required extensions to verify
 
-**Testing**: Automated unit, integration, authorization, import, and financial
-calculation tests; runner selected after PHP compatibility verification
+**Testing**: Automated unit, integration, authorization, import, financial
+calculation, responsive-layout, accessibility, and secure-file tests; runner
+selected after PHP compatibility verification
 
 **Target Platform**: Browser-based web application on the verified Hostinger
 plan, with local Laragon development
 
 **Project Type**: Single web application with server-rendered pages and
-server-side validation
+server-side validation, responsive for phone and desktop browsers
 
 **Performance Goals**: Complete representative monthly review in 10 minutes;
 import preview must return usable row-level feedback without silent truncation
 
 **Constraints**: IDR precision, exact reconciliation, private-data isolation,
-manual entry and CSV/Excel imports only, no bank credentials or bank integrations
+manual entry and CSV/Excel imports only, no bank credentials or bank integrations,
+no native iOS/Android application, secure profile-photo handling
 
 **Scale/Scope**: One authenticated household user, monthly and annual records,
 bounded by the feature specification
@@ -62,6 +67,12 @@ bounded by the feature specification
   and rollback/recovery are required.
 - [x] Scope: one-person household finances only; excluded integrations remain
   out of scope.
+- [x] Responsive interface: phone and desktop layouts, touch-friendly controls,
+  keyboard access, readable labels, and a FinTrack logo are required.
+- [x] Profile security: photo change/remove and password change require
+  server-side authorization, validation, and no secret exposure.
+- [x] Account safety: multiple bank/digital-wallet accounts use masked
+  identifiers and never store passwords, PINs, or full payment credentials.
 
 ## Project Structure
 
@@ -92,8 +103,17 @@ src/
 │   ├── controllers/
 │   ├── middleware/
 │   └── views/
+│   │   ├── profile/
+│   │   └── accounts/
 ├── persistence/
 └── support/
+
+public/
+├── assets/
+│   ├── css/
+│   ├── js/
+│   └── images/
+└── index.php
 
 tests/
 ├── unit/
@@ -105,8 +125,20 @@ tests/
 **Structure Decision**: Use one server-side PHP web application with domain
 services separated from HTTP and persistence. This preserves a simple first
 release and keeps financial rules testable without selecting a framework.
+The repository has no existing CSS/JavaScript stack to preserve; the responsive
+interface will use a verified existing or standard CSS/JavaScript approach
+selected during planning, not a guessed framework.
 
 ## Complexity Tracking
 
 No constitution violations require exceptions. Exact environment verification
 remains a mandatory planning gate, not a waived requirement.
+
+Open implementation choices remain explicit:
+
+- Existing CSS/JavaScript stack: none found; the approved approach is unresolved.
+- Profile-photo formats and size limit: unresolved.
+- Password policy and session invalidation: unresolved.
+- Bank/wallet masking format and identifier validation: unresolved.
+- Formal accessibility standard and browser/viewport matrix: unresolved.
+- Logo source, brand colors, and export formats: unresolved.

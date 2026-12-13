@@ -22,6 +22,8 @@
 - Q: When should a balance snapshot be marked for review? → A: Use exact
   reconciliation; any difference between the snapshot and underlying records
   must remain visible for review.
+- Q: What application form should the first release use? → A: Assume a
+  responsive web application, not native iOS or Android.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -166,6 +168,13 @@ transfers and card payments are shown as movements rather than new expenses.
 5. **Given** a snapshot does not reconcile to the underlying records,
    **When** the user reviews it, **Then** the application identifies the
    difference and leaves the snapshot unchanged for investigation.
+6. **Given** the user manages multiple bank accounts or digital wallets,
+   **When** the user adds or edits an account, **Then** the application stores
+   only a safe masked identifier and never accepts or retains a banking
+   password, PIN, or full payment credential.
+7. **Given** a bank account or digital wallet is saved, **When** the user views
+   it, **Then** the application shows the provider/account name and masked
+   identifier without exposing the full identifier.
 
 ---
 
@@ -318,6 +327,71 @@ values, then correct and delete a record while preserving audit clarity.
 
 ---
 
+### User Story 11 - Use a Polished, Responsive Branded Interface (Priority: P1)
+
+The user can enter and review finances from a phone or desktop through a
+consistent branded interface that preserves the existing CSS/JavaScript stack
+where practical.
+
+**Why this priority**: A polished, usable interface is required for frequent
+household entry and review, and responsive behavior is a first-release
+acceptance requirement.
+
+**Independent Test**: Run representative data-entry and review flows at phone
+and desktop viewport sizes and verify layout, touch targets, keyboard access,
+and brand consistency.
+
+**Acceptance Scenarios**:
+
+1. **Given** the user opens FinTrack on a phone, **When** the user enters a
+   budget, bill, income, account, or goal, **Then** controls remain visible,
+   touch-friendly, and usable without horizontal page scrolling.
+2. **Given** the user opens FinTrack on a desktop, **When** the user reviews
+   reports or enters data, **Then** the layout uses the available width clearly
+   without excessive whitespace or truncated values.
+3. **Given** the user navigates by keyboard, **When** focus moves through a
+   form or dialog, **Then** every control has a visible focus state, a useful
+   label, and a logical order.
+4. **Given** the user views a page, **When** the FinTrack app logo and brand
+   elements are shown, **Then** the logo is available in an appropriate
+   accessible format and remains usable at phone and desktop sizes.
+5. **Given** existing CSS/JavaScript assets are present, **When** the interface
+   is implemented, **Then** the existing stack and conventions are preserved
+   where practical rather than replaced without justification.
+
+---
+
+### User Story 12 - Manage a Secure User Profile (Priority: P2)
+
+The user can change or remove a profile photo and change a password through
+authenticated, validated flows.
+
+**Why this priority**: Profile controls are a frequent account-management
+workflow and must protect private identity and authentication data.
+
+**Independent Test**: Change and remove a profile photo, then change a password
+with valid and invalid inputs, and verify authorization and secure file handling.
+
+**Acceptance Scenarios**:
+
+1. **Given** the authenticated user opens profile settings, **When** the user
+   selects a valid photo, **Then** the application validates, stores, and
+   displays the photo without exposing it in a public URL or routine log.
+2. **Given** the user selects an invalid or unsafe photo, **When** upload is
+   attempted, **Then** the application rejects it with an understandable error
+   and leaves the current photo unchanged.
+3. **Given** the user removes a profile photo, **When** the removal is
+   confirmed, **Then** the active photo is removed and a safe fallback is shown.
+4. **Given** the user changes a password, **When** the current password and
+   matching new-password confirmation are valid, **Then** the application
+   updates the password and does not expose password values in errors or logs.
+5. **Given** the user enters an incorrect current password or mismatched
+   confirmation, **When** change-password is submitted, **Then** the application
+   rejects the request and preserves the existing password.
+6. **Given** another user attempts profile or password access, **When** the
+   request is made, **Then** server-side authorization prevents access or
+   changes.
+
 ### Edge Cases
 
 - An unpaid or late bill remains visible as overdue and does not become a
@@ -338,6 +412,18 @@ values, then correct and delete a record while preserving audit clarity.
   consistently across views.
 - A user tries to access another user's record or place private data in a
   public-facing URL or routine log.
+- A profile photo is malformed, not an image, too large, or has unsafe
+  metadata; it is rejected without changing the current photo.
+- A password change has a missing current password, mismatched confirmation,
+  or invalid new password; it is rejected without exposing password values.
+- A bank account or wallet identifier is incomplete, full-length, or malformed;
+  it is rejected or masked before storage.
+- A user attempts to submit a banking password, PIN, or full payment credential;
+  the request is rejected and no credential value is retained.
+- A phone layout has long account names, long category labels, or large IDR
+  values; controls remain usable and values remain readable.
+- A keyboard-only user reaches a form or dialog; focus stays visible and no
+  control becomes unreachable.
 
 ## Requirements *(mandatory)*
 
@@ -432,6 +518,32 @@ values, then correct and delete a record while preserving audit clarity.
 - **FR-038**: The system MUST NOT connect to banks, scrape bank sites, request
   bank login credentials, provide tax or investment advice, or provide
   religious rulings.
+- **FR-039**: The system MUST provide a polished branded interface with a
+  FinTrack app logo and consistent visual treatment across financial workflows.
+- **FR-040**: The system MUST provide a responsive web interface that supports
+  touch-friendly phone layouts and desktop layouts for data entry and review.
+- **FR-041**: The system MUST provide keyboard-visible focus, useful labels,
+  logical focus order, readable text, and understandable error feedback.
+- **FR-042**: The system MUST allow the authenticated user to change or remove
+  a profile photo.
+- **FR-043**: The system MUST validate profile-photo files before storage,
+  reject unsafe or malformed files, and prevent private photo data from
+  appearing in public URLs or routine logs.
+- **FR-044**: The system MUST allow the authenticated user to change a password
+  by re-authenticating with the current password and confirming the new
+  password.
+- **FR-045**: The system MUST allow multiple bank accounts and digital wallets
+  to be created, edited, archived, and reviewed without direct bank access.
+- **FR-046**: The system MUST store and display only safe masked account
+  identifiers for bank accounts and digital wallets and MUST NOT store banking
+  passwords, PINs, or full payment credentials.
+- **FR-047**: The system MUST authorize every profile, account, and wallet
+  read/write on the server and MUST validate all related input.
+- **FR-048**: The system MUST preserve an existing CSS/JavaScript stack and
+  conventions where practical; if no stack exists, the implementation choice
+  MUST remain an explicit planning decision.
+- **FR-049**: The system MUST remain a responsive web application and MUST NOT
+  require native iOS or Android applications.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -443,7 +555,10 @@ values, then correct and delete a record while preserving audit clarity.
   date, source, amount, and optional metadata.
 - **Salary Component**: A named component of a salary record, including
   earnings, allowances, contributions, deductions, or take-home pay.
-- **Account**: A bank, cash, or card account with a name and balance history.
+- **Account**: A bank, cash, card, or digital-wallet account with a name,
+  provider, balance history, and a safe masked identifier where applicable.
+- **User Profile**: An authenticated user's display details, profile-photo
+  reference, and password-change state.
 - **Transaction**: A dated income, expense, transfer, or card-payment record
   linked to an account when known.
 - **Balance Snapshot**: A dated account balance checkpoint that remains
@@ -488,6 +603,19 @@ values, then correct and delete a record while preserving audit clarity.
 - **SC-012**: Users can complete a monthly review of income, bills, budgets,
   accounts, goals, and giving in 10 minutes or less in a representative
   workflow.
+- **SC-013**: In representative phone and desktop viewport tests, at least 95%
+  of tested data-entry and review tasks complete without horizontal page
+  scrolling or inaccessible controls.
+- **SC-014**: 100% of tested interactive pages provide keyboard-visible focus,
+  useful labels, logical focus order, and readable error feedback.
+- **SC-015**: 100% of tested profile-photo and password-change scenarios reject
+  invalid input, preserve authorization, and avoid exposing secrets or private
+  file data in URLs or routine logs.
+- **SC-016**: 100% of tested bank-account and digital-wallet records show only
+  masked identifiers and contain no stored banking password, PIN, or full
+  payment credential.
+- **SC-017**: At least 90% of users can change or remove a profile photo and
+  change a password without assistance.
 
 ## Assumptions
 
@@ -505,13 +633,22 @@ values, then correct and delete a record while preserving audit clarity.
   earning period, received date, and snapshot date may differ.
 - The application does not require direct bank access or bank login credentials.
 - Exact runtime, hosting, and deployment constraints are deferred to planning.
+- The first release is a responsive web application rather than native iOS or
+  Android.
+- No existing CSS/JavaScript stack was found in the repository snapshot;
+  preserving an existing stack is preferred, while any new stack choice remains
+  a planning decision.
+- Exact profile-photo formats and size limit, password policy and session
+  invalidation behavior, account masking format, and formal accessibility
+  standard are unresolved.
 
 ## Confirmed Requirements and Boundaries
 
 - Confirmed scope: one-person household finances, IDR, monthly budgets,
   recurring/one-time bills, salary and other income, accounts and snapshots,
   safe spreadsheet imports, goals, dashboard/reports, and configurable zakat
-  estimates with actual contributions.
+  estimates with actual contributions, a polished responsive web interface,
+  secure profile management, and multiple bank/digital-wallet accounts.
 - Confirmed exclusions: direct bank integrations, automatic bank scraping,
   investment trading, tax filing, multi-user collaboration, tax advice,
   investment advice, and religious rulings.
@@ -521,3 +658,20 @@ values, then correct and delete a record while preserving audit clarity.
 - Confirmed financial boundary: planned and actual values remain separate;
   estimates are not paid expenses; transfers and card payoffs are not duplicate
   expenses.
+- Confirmed interface boundary: the first release is responsive web only;
+  native iOS and Android are excluded.
+- Confirmed credential boundary: banking passwords, PINs, full payment
+  credentials, and bank login credentials must never be stored.
+
+## Open Questions for Planning
+
+- Which existing CSS/JavaScript stack, if any, should be preserved? The
+  repository snapshot contains no CSS or JavaScript manifests or source files.
+- Which profile-photo formats and maximum file size should be accepted?
+- Which password policy and session-invalidation behavior should apply after a
+  password change?
+- Which masking format and validation rule should apply to bank and wallet
+  identifiers?
+- Which formal accessibility standard and browser/viewport matrix should be
+  required for acceptance?
+- Which logo source, brand colors, and icon/export formats should be approved?
