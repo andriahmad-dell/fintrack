@@ -12,9 +12,11 @@
   non-80 port; do not change Laragon's shared Apache settings, JEDA, or its
   database.
 - Local and production configuration are separate.
-- Select a test runner compatible with local PHP 8.3.36 and the verified
-  Hostinger PHP version before relying on it; Composer is not currently
-  available on PATH.
+- PHPUnit 11.5 is selected as a development-only test runner and is compatible
+  with local PHP 8.3.36. Hostinger PHP compatibility remains unverified; do not
+  rely on this dependency in production until that runtime is confirmed.
+- Composer 2.10.3 is available through
+  `C:\laragon\bin\composer\composer.phar`; the Composer command is not on PATH.
 - Confirm the isolated local FinTrack test database before running synthetic
   fixtures; do not access or modify JEDA's database.
 - All seed and cutover checks use synthetic data only. Do not load real

@@ -1,0 +1,16 @@
+/vendor/
+/.env
+/.env.*
+!/.env.example
+!/.env.testing.example
+!/.env.production.example
+/.phpunit.cache/
+/coverage/
+*.cache
+*.log
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
+/.vscode/
+/.idea/

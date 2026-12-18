@@ -30,14 +30,16 @@ assumed.
 **Language/Version**: PHP 8.3.36 is verified locally in Laragon; Hostinger's
 PHP version and compatibility remain **NEEDS CLARIFICATION**.
 
-**Primary Dependencies**: Minimal PHP standard-library implementation; the
-test runner and any PDF/text/OCR dependency are **NEEDS CLARIFICATION** pending
-Hostinger compatibility verification and explicit privacy decisions. Inspect
-application assets before UI work and preserve an existing CSS/JavaScript stack
-where practical. No pre-existing PHP application source, front-end stack, or
-manifest was found in the checkout; the initial SQL migration is not an
-application importer. Workbook parsing belongs only to the external private
-seed-preparation process and is not an application dependency.
+**Primary Dependencies**: The application uses the PHP standard library.
+PHPUnit 11.5 is selected as a development-only test runner and is compatible
+with local PHP 8.3.36; Hostinger PHP compatibility remains **NEEDS
+CLARIFICATION**, and PHPUnit is not a production dependency. Any PDF/text/OCR
+dependency remains **NEEDS CLARIFICATION** pending explicit privacy decisions.
+Inspect application assets before UI work and preserve an existing
+CSS/JavaScript stack where practical. No pre-existing PHP application source,
+front-end stack, or manifest was found in the checkout; the initial SQL
+migration is not an application importer. Workbook parsing belongs only to the
+external private seed-preparation process and is not an application dependency.
 
 **Storage**: Local PHP `pdo_mysql`, the MySQL 8.4.3 client, and a read-only TCP
 connection to the local MySQL 8.4.3 test schema are verified. Hostinger's
@@ -46,8 +48,8 @@ engine/version and extensions remain **NEEDS CLARIFICATION**.
 **Testing**: Automated unit, integration, authorization, financial calculation,
 synthetic SQL-seed idempotency/cutover/reconciliation/dashboard, payslip
 extraction/review/privacy, consumption, rental cash-flow/double-counting,
-responsive-layout, accessibility, and secure-file tests; compatible test runner
-is **NEEDS CLARIFICATION** pending Hostinger PHP compatibility verification.
+responsive-layout, accessibility, and secure-file tests use PHPUnit 11.5
+locally. Hostinger compatibility remains unverified and is a release gate.
 
 **Target Platform**: Browser-based web application. Local development uses
 Laragon PHP/MySQL; FinTrack remains in `C:\fintrack` and uses an isolated

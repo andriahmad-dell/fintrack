@@ -26,17 +26,17 @@ implementation and testing.
   `specs/001-household-finance/research.md`
 - [X] T002 Create the planned project structure in `src/`, `public/`, and
   `tests/` per `specs/001-household-finance/plan.md`
-- [ ] T003 Select a test runner for local PHP 8.3.36 and initialize PHP project
+- [X] T003 Select a test runner for local PHP 8.3.36 and initialize PHP project
   metadata in `composer.json`; verify Hostinger compatibility before relying on
   the dependency in production and record unresolved compatibility in
   `specs/001-household-finance/research.md`
-- [ ] T004 Add local, test, and production environment templates in
+- [X] T004 Add local, test, and production environment templates in
   `.env.example`, `.env.testing.example`, and `.env.production.example`
-- [ ] T005 Configure PHP linting and formatting in `composer.json` after T003
-- [ ] T006 Configure test runner and coverage settings in `phpunit.xml` after
+- [X] T005 Configure PHP linting and formatting in `composer.json` after T003
+- [X] T006 Configure test runner and coverage settings in `phpunit.xml` after
   T003
-- [ ] T007 [P] Add shared application bootstrap in `src/config/bootstrap.php`
-- [ ] T008 [P] Add database configuration loader in `src/config/database.php`
+- [X] T007 [P] Add shared application bootstrap in `src/config/bootstrap.php`
+- [X] T008 [P] Add database configuration loader in `src/config/database.php`
 
 ---
 

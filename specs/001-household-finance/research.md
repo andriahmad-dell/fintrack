@@ -11,7 +11,9 @@ version and connectivity were confirmed by the user-provided output of a
 read-only CLI query: `DATABASE()` returned `fintrackdev` and `VERSION()` returned
 `8.4.3`. This verifies the local connection only; it does not validate schema
 migrations, synthetic seed idempotency, cutover reconciliation, or production
-compatibility. Composer is not available on PATH.
+compatibility. Composer is not available on PATH; the bundled Composer 2.10.3
+PHAR at `C:\laragon\bin\composer\composer.phar` is available for local project
+setup.
 
 Per user-provided setup details, Laragon Apache remains on port 80 serving
 `C:\laragon\www`, where JEDA already runs. FinTrack remains in `C:\fintrack`;
@@ -228,7 +230,10 @@ verifies them:
 - Hostinger MySQL version and required extensions; local 8.4.3 server
   connectivity is confirmed by a read-only query.
 - Hostinger plan resource limits and supported deployment mechanism.
-- Compatible test runner version.
+- PHPUnit 11.5 is selected as a development-only test runner and is compatible
+  with verified local PHP 8.3.36. Hostinger PHP compatibility remains
+  unverified; do not rely on PHPUnit in production or treat local verification
+  as proof of Hostinger compatibility.
 - Production deployment and rollback capabilities.
 
 The synthetic migration/seed/cutover validation task remains required despite

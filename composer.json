@@ -1,0 +1,44 @@
+{
+  "name": "fintrack/household-finance",
+  "description": "Private household finance web application",
+  "type": "project",
+  "require": {
+    "php": "^8.3",
+    "ext-pdo": "*",
+    "ext-pdo_mysql": "*"
+  },
+  "require-dev": {
+    "friendsofphp/php-cs-fixer": "^3.75",
+    "phpunit/phpunit": "^11.5"
+  },
+  "autoload": {
+    "psr-4": {
+      "FinTrack\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "FinTrack\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "@php vendor/bin/phpunit",
+    "lint": [
+      "@php -l src/config/bootstrap.php",
+      "@php -l src/config/database.php"
+    ],
+    "format:check": [
+      "@php vendor/bin/php-cs-fixer fix --dry-run --diff --rules=@PSR12 src",
+      "@php vendor/bin/php-cs-fixer fix --dry-run --diff --rules=@PSR12 public",
+      "@php vendor/bin/php-cs-fixer fix --dry-run --diff --rules=@PSR12 tests"
+    ],
+    "format": [
+      "@php vendor/bin/php-cs-fixer fix --rules=@PSR12 src",
+      "@php vendor/bin/php-cs-fixer fix --rules=@PSR12 public",
+      "@php vendor/bin/php-cs-fixer fix --rules=@PSR12 tests"
+    ]
+  },
+  "config": {
+    "sort-packages": true
+  }
+}
