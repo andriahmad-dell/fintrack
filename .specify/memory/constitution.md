@@ -4,12 +4,26 @@ Sync Impact Report
 - Modified principles: template placeholders -> I. Privacy and Security First;
   II. Financial Correctness and Transparency;
   III. Configurable and Non-Authoritative Zakat Estimates;
-  IV. Data Integrity and Safe Imports;
+  IV. Data Integrity and Safe Historical Seeding;
   V. Runtime and Hosting Compatibility;
   VI. Reliable Testing and Maintainable Implementation;
   VII. Safe GitHub-to-Hostinger Release Process;
   VIII. Focused Scope and Usable Experience
 - Added sections: Additional Constraints; Development Workflow
+- Removed sections: none
+- Follow-up TODOs: RATIFICATION_DATE (original adoption date is unknown)
+-->
+
+<!--
+Sync Impact Report
+- Version change: 1.0.0 -> 2.0.0
+- Modified principles: I. Privacy and Security First; IV. Data Integrity and
+  Safe Historical Seeding; VI. Reliable Testing and Maintainable Implementation;
+  VIII. Focused Scope and Usable Experience
+- Amendment: remove the in-app CSV/Excel import obligation. Historical workbook
+  data is prepared outside the application as a private, rerunnable SQL seed
+  against the canonical MySQL schema. Preserve validation, idempotency,
+  reconciliation, ownership, privacy, and financial-correctness requirements.
 - Removed sections: none
 - Follow-up TODOs: RATIFICATION_DATE (original adoption date is unknown)
 -->
@@ -27,8 +41,10 @@ income, goal, and donation data is sensitive personal financial data.
   user from accessing another user's records.
 - Private data MUST NOT appear in public pages, URLs, error messages, analytics,
   or logs.
-- The application MUST NOT store or request bank login credentials. Initial
-  functionality is limited to manual entry and user-provided CSV/Excel imports.
+- The application MUST NOT store or request bank login credentials. Live
+  financial entry is manual, except for the review-first payslip workflow.
+  Historical spreadsheet preparation and SQL seeding occur outside the
+  application and MUST use the canonical schema.
 - Passwords, database credentials, encryption keys, API keys, and deployment
   secrets MUST remain out of source control and come from environment-specific
   configuration or the hosting platform's secret/configuration mechanism.
@@ -51,7 +67,7 @@ convert currencies or infer exchange rates.
   calculations. Rounding behavior MUST be defined and tested.
 - Income, expense, balance, cash-flow, goal-progress, and report calculations
   MUST be traceable to saved records and the reporting period.
-- User-entered and imported records MUST NOT be silently altered or discarded.
+- User-entered and seeded records MUST NOT be silently altered or discarded.
   Validation errors MUST explain rejected or changed values.
 
 Rationale: Financial results must remain precise and explainable because
@@ -76,23 +92,35 @@ official advice, or determinations of what the user owes.
 Rationale: Zakat policy is context-dependent, and estimates must remain
 transparent and non-authoritative.
 
-### IV. Data Integrity and Safe Imports
+### IV. Data Integrity and Safe Historical Seeding
 
 Every income, expense, account entry, goal contribution, and donation MUST have
 an appropriate date or reporting month and category where applicable.
 
-- CSV/Excel imports MUST be validated, previewed before saving, and reported
-  clearly when rows are invalid.
-- Duplicate imports MUST be detected or made detectable before saving.
-- Partial or malformed imports MUST NOT be silently accepted.
-- Source data needed to explain an imported record MUST be preserved when it is
-  needed, but a full payslip or sensitive source document MUST NOT be required
-  when the figures are sufficient.
+- Historical workbook data MUST be prepared outside the application as a
+  private, rerunnable SQL seed targeting the canonical MySQL schema. No
+  application or administrator workbook importer is in scope.
+- The seed MUST use stable duplicate-prevention keys, preserve necessary
+  provenance, and report conflicting payloads rather than silently overwrite
+  existing canonical records.
+- Seeded records MUST be assigned to the intended owner and explicit accounts.
+  Missing dates/mappings, ambiguous transfers, duplicates, and unexplained
+  reconciliation differences MUST be flagged; balancing entries MUST NOT be
+  invented.
+- Cutover balances MUST be confirmed per account at an explicit cutoff and
+  checked using the application's actual account-balance calculation. Activity
+  already represented in a cutover balance MUST NOT be applied twice.
+- Plans, forecasts, subtotals, and snapshots MUST remain distinct from cash
+  movements.
+- Source data needed to explain a seeded record MUST be preserved where useful,
+  but real workbooks, SQL payloads, and reconciliation reports MUST remain
+  outside Git, fixtures, CI logs, and web-accessible paths.
 - Reporting totals MUST remain consistent with saved records and MUST be tested
   for empty periods, refunds or corrections, and rounding boundaries.
 
-Rationale: Imports and corrections are common sources of hidden financial
-errors, so users must see and approve the records that enter the system.
+Rationale: External historical seeding and corrections can introduce hidden
+financial errors, so canonical rows must remain traceable, idempotent, and
+reconciled without exposing source documents.
 
 ### V. Runtime and Hosting Compatibility
 
@@ -112,8 +140,8 @@ not implementation details to guess.
 ### VI. Reliable Testing and Maintainable Implementation
 
 Automated tests MUST cover financial calculations, validation, authorization,
-imports, and other security-sensitive behavior. Defect fixes MUST add regression
-tests.
+synthetic seed idempotency/cutover/reconciliation, and other security-sensitive
+behavior. Defect fixes MUST add regression tests.
 
 - Relevant tests and checks MUST run before a task is considered complete or
   deployed.
@@ -150,8 +178,9 @@ recovery possible when a deployment fails.
 
 The first release MUST focus on one person's household finances: salary, rental
 and other income, bills, personal/family expenses, mortgage, account balances,
-goals, monthly reports/dashboard, spreadsheet imports, and configurable
-income-zakat estimates with contribution records.
+goals, monthly reports/dashboard, launch-time historical data established by
+the private external SQL seed, and configurable income-zakat estimates with
+contribution records. The app MUST NOT provide CSV/Excel workbook import.
 
 - Direct bank integrations, investment trading, tax filing, multi-user
   collaboration, and other major scope expansions REQUIRE explicit user
@@ -182,7 +211,7 @@ complexity and keeps the household workflow usable.
 - Plans MUST verify runtime, hosting, dependency, and data-handling constraints
   before selecting an implementation approach.
 - Tasks MUST be dependency-ordered and MUST include verification for changed
-  financial, authorization, import, and security behavior.
+  financial, authorization, seed/cutover, and security behavior.
 - Implementation and reviews MUST verify the constitution's principles and
   measurable checks. A review MUST identify any intentional exception and its
   approval.
@@ -211,4 +240,4 @@ plans, tasks, implementation, and reviews MUST comply with it.
 - Unresolved policy questions MUST remain explicit constraints or TODOs rather
   than guessed requirements.
 
-**Version**: 1.0.0 | **Ratified**: TODO(RATIFICATION_DATE): original adoption date unknown | **Last Amended**: 2026-12-14
+**Version**: 2.0.0 | **Ratified**: TODO(RATIFICATION_DATE): original adoption date unknown | **Last Amended**: 2026-12-18

@@ -8,32 +8,60 @@ placed in URLs or routine logs.
 
 ## Entities
 
+### User
+
+- `id`, `email`, `status`, `created_at`
+- Validation: `id` is the canonical owner key referenced by every
+  `owner_id`; email is unique, and disabled users cannot access records.
+
 ### MonthlyBudget
 
 - `id`, `owner_id`, `year_month`, `status`
-- `line_items`: named planned line items with category and IDR amount
-- `actual_values`: separate actual amounts linked to a line item or record
+- `line_items`: `BudgetLineItem` records with named planned line items and
+  category; actuals are linked to their underlying transaction records.
+- `actual_values`: transaction references, not duplicate cash movements
 - Validation: one budget per owner and year/month; no planned amount overwrite
-  when actuals change.
+  when actuals change. Forecasts and plans are not cash movements.
+
+### BudgetLineItem
+
+- `id`, `owner_id`, `budget_id`, `name`, `category`, `planned_amount`
+- `seed_source_key`, `seed_payload_hash`
+- Validation: seed keys are unique per owner and canonical record type;
+  planned values remain distinct from actual transaction amounts.
 
 ### Bill
 
 - `id`, `owner_id`, `name`, `category`, `recurrence`, `status`
 - `due_date`, `paid_date`, `actual_amount`, `payment_account_id`
-- `payment_method`, `notes`
+- `payment_method`, `transaction_id`, `notes`
 - State transitions: scheduled -> unpaid/overdue -> paid; recurring bills may
   be changed, paused, or inactive without deleting history.
+- Validation: a paid bill's `transaction_id` points to its unique cash movement;
+  bill payment summaries do not add a second cash movement.
 
 ### IncomeRecord
 
 - `id`, `owner_id`, `income_type`, `source_id`, `amount`
 - `earning_period`, `received_date`, `source_name`, `notes`
 - `fiscal_year`, `fiscal_quarter` when supplied
+- `transaction_id`, `seed_source_key`, `seed_payload_hash`
 - Salary records link to one or more `SalaryComponent` records.
+- Validation: a seeded historical income row and its corresponding account
+  movement are linked and counted once; seed keys are unique per owner and
+  canonical record type. An account movement cannot be linked to multiple
+  income records for the same owner.
+
+### IncomeSource
+
+- `id`, `owner_id`, `name`, `status`
+- Validation: source names are unique per owner; inactive sources remain
+  available for historical income records but cannot be selected for new ones.
 
 ### SalaryComponent
 
 - `id`, `owner_id`, `income_record_id`, `component_type`, `amount`, `notes`
+- `seed_source_key`, `seed_payload_hash`
 - Component types include base salary, commission, allowances, bonus, claims,
   benefits, tax allowance, employee/employer contributions, income tax,
   deductions, and take-home pay.
@@ -44,10 +72,15 @@ placed in URLs or routine logs.
 
 - `id`, `owner_id`, `name`, `provider`, `account_type`, `identifier_masked`
 - `opening_balance`, `opening_date`, `status`
+- `seed_account_key`
 - Account types: bank, cash, card, or digital_wallet.
 - Validation: bank and digital-wallet accounts require a safe masked identifier;
   no full identifier, banking password, PIN, or full payment credential is
-  stored.
+  stored. At cutover, `opening_balance` is the confirmed reference balance and
+  `opening_date` is its explicit cutoff date. The balance calculation starts at
+  this anchor and applies only posted transactions dated strictly after it.
+  The external seed maps to an existing account through an explicit
+  `seed_account_key`; it does not guess or silently create account mappings.
 
 ### UserProfile
 
@@ -66,29 +99,94 @@ placed in URLs or routine logs.
 
 ### Transaction
 
-- `id`, `owner_id`, `transaction_type`, `amount`, `date`, `category`
-- `account_id`, `counter_account_id`, `source_name`, `notes`
-- Types: income, expense, transfer, and card payment.
+- `id`, `owner_id`, `transaction_type`, `status`, `amount`, `date`, `category`
+- `account_id`, `counter_account_id`, `budget_line_item_id`, `source_name`,
+  `notes`
+- `seed_source_key`, `seed_payload_hash`
+- Types: income, expense, transfer, and card payment. Amounts are positive
+  whole-IDR magnitudes; transaction type and account direction determine the
+  signed effect.
+- Status values: posted or void; void transactions do not affect a balance.
 - Validation: transfers use two accounts; card payments are not also expense
-  records when their underlying purchases are present.
+  records when their underlying purchases are present. Only posted transactions
+  affect balances. Seeded historical records retain their actual dates and
+  canonical transaction types, but transactions on or before an account's
+  cutoff do not change its anchored post-cutover balance.
 
 ### BalanceSnapshot
 
 - `id`, `owner_id`, `account_id`, `snapshot_date`, `reported_balance`
 - `calculated_balance`, `difference`, `review_status`
-- Validation: exact reconciliation; any non-zero difference remains visible.
+- `seed_source_key`, `seed_payload_hash`
+- Validation: each historical snapshot interval is calculated from the prior
+  confirmed snapshot plus posted, mapped transactions dated after that anchor
+  through the snapshot date, inclusive. If there is no prior confirmed anchor,
+  the interval is underdetermined and remains unresolved. Any non-zero
+  difference remains visible. There is at most one snapshot per owner, account,
+  and date. The final confirmed end-of-day cutoff snapshot
+  anchors `Account.opening_balance`/`Account.opening_date`; transactions dated
+  on or before it are not applied again to the live balance.
 
-### ImportBatch
+## MySQL Storage Conventions
 
-- `id`, `owner_id`, `file_name`, `file_hash`, `mapping`, `preview`, `status`
-- `approved_rows`, `skipped_rows`, `source_context`
-- `import_purpose`, `period_coverage`, `reconciliation`, `approval_timestamp`
-- State transitions: uploaded -> previewed -> reviewed -> approved/cancelled.
-- Validation: no records are saved until approval; approved batch is atomic.
-  Historical bootstrap batches are one-time sources; file and row fingerprints
-  support duplicate protection even when a file is renamed. Reconciliation
-  compares source and target values by period and record type; differences
-  remain visible and require resolution or explicit documented acceptance.
+- Entity IDs and `owner_id` values are `BIGINT UNSIGNED`; generated entity IDs
+  are auto-incrementing. Foreign keys to owners and related records use
+  `ON DELETE RESTRICT`.
+- IDR values use `DECIMAL(20,0)`. Account/snapshot balances and salary
+  components may be signed; transaction, income, and planned line-item amounts
+  are non-negative magnitudes, with application validation rejecting zero
+  cash-movement transactions. Calendar dates use `DATE`; `year_month` and
+  `earning_period` use `CHAR(7)` in `YYYY-MM` form; audit timestamps use
+  `DATETIME`.
+- `User.email` is required, at most 254 ASCII characters, and unique without
+  case sensitivity. `User.status` is `active` or `disabled`, defaulting to
+  `active`.
+- `Account.name` is required and at most 120 characters; `provider` is
+  nullable and at most 120; `account_type` is `bank`, `cash`, `card`, or
+  `digital_wallet`; `identifier_masked` is nullable and at most 64; `status` is
+  `active` or `archived`, defaulting to `active`. `seed_account_key` is
+  nullable ASCII up to 100 characters and unique per owner.
+- `MonthlyBudget.status` is `draft`, `active`, or `archived`, defaulting to
+  `active`.
+  `BudgetLineItem.name` is required and at most 120 characters;
+  `category` is required and at most 80; `planned_amount` is unsigned; and
+  `seed_source_key` is nullable ASCII up to 191 characters with
+  `seed_payload_hash` as nullable 64-character ASCII.
+- `IncomeSource.name` is required and at most 120 characters; status is
+  `active` or `inactive`, defaulting to `active`, and names are unique per
+  owner.
+- `Transaction.transaction_type` is `income`, `expense`, `transfer`, or
+  `card_payment`; `status` is `posted` or `void`, defaulting to `posted`;
+  amount is unsigned;
+  `date` is required; `category` is required and at most 100; `source_name` is
+  nullable and at most 200; notes are nullable text. Seed keys use the same
+  nullable ASCII-191 and ASCII-64 hash conventions.
+- `IncomeRecord.income_type` is `salary` or `other`; amount is unsigned;
+  `earning_period` is required `YYYY-MM`; received date and `source_id` are
+  nullable; source name is nullable and at most 200; fiscal year and quarter
+  are nullable, with quarter limited to 1-4. Its seed-key constraints match
+  `Transaction`.
+- `SalaryComponent.component_type` is required and at most 60 characters;
+  amount is signed; notes are nullable text. Its seed-key constraints match
+  `Transaction`.
+- `BalanceSnapshot.snapshot_date` and `reported_balance` are required;
+  `calculated_balance` and `difference` are nullable signed IDR values;
+  `review_status` is required and at most 32 characters, defaulting to
+  `unreviewed`. Its seed-key constraints match `Transaction`.
+
+The nullable `seed_source_key` and `seed_payload_hash` fields on canonical
+seedable records are populated only by the private external SQL seed. Enforce a
+unique key on `(owner_id, seed_source_key)` for each seeded record table. The
+source key is deterministic from a stable source namespace, canonical record
+type, worksheet identity, and stable source-row identity; it must not rely only
+on the workbook filename. The payload hash detects changed source content under
+an existing key. Re-running an identical seed is a no-op; a key collision with
+a different payload is a reported conflict, never a silent update.
+
+The external preparation maps all records to an explicit existing `owner_id`
+and `Account.id` using `seed_account_key`. This application has a user-owner
+model and no separate household entity; introducing household ownership would
+require an explicit scope decision.
 
 ### PayslipReview
 
@@ -171,10 +269,11 @@ placed in URLs or routine logs.
 
 ### Contribution
 
-- `id`, `owner_id`, `category`, `amount`, `date`, `account_id`
+- `id`, `owner_id`, `category`, `amount`, `date`, `account_id`, `transaction_id`
 - `payment_method`, `recipient`, `notes`
 - Categories include zakat, infaq, sadaqah, waqf, and other giving.
-- Validation: actual contributions are separate from estimates.
+- Validation: actual contributions are separate from estimates and link to
+  their underlying transaction when represented in the account ledger.
 
 ### Goal
 
@@ -189,17 +288,24 @@ placed in URLs or routine logs.
   snapshot date.
 - Rental reports distinguish rent due date from receipt date and cost-incurred
   date from payment date; consumption reports expose period and compatible unit.
+- Cutover reconciliation reports the account cutoff date, reference balance,
+  application-computed balance, difference, and unresolved source rows by
+  account. Historical snapshots use the prior confirmed snapshot as the
+  calculation anchor. If that anchor is absent, the history is underdetermined;
+  a matching balance is not evidence that all historical activity is present.
 
 ## Relationships
 
 - One owner has many budgets, bills, income records, accounts, transactions,
-  snapshots, import batches, payslip reviews, consumption records, rental
-  properties, estimates, contributions, goals, and profile photos.
+  snapshots, payslip reviews, consumption records, rental properties,
+  estimates, contributions, goals, and profile photos.
+- Every `owner_id` references `User.id`; a user has one profile.
+- A monthly budget has named `BudgetLineItem` records; actual values reference
+  their underlying `Transaction` records.
 - One user profile belongs to one owner and may reference one active photo.
 - A salary income record has many salary components.
 - A transaction may reference one account or two accounts for a transfer.
 - A balance snapshot belongs to one account.
-- An import batch approves many source rows but does not replace source context.
 - A payslip review may create one salary record and its components only after
   approval; retained originals remain optional and private.
 - A consumption record and rental charge/deposit/cost may reference a canonical
@@ -214,6 +320,11 @@ placed in URLs or routine logs.
 ## Required Consistency Rules
 
 - Monetary values use exact decimal arithmetic and a defined IDR rounding rule.
+- IDR monetary values use `DECIMAL(20,0)` storage and positive whole-rupiah
+  magnitudes; income/expense/transfer direction determines signed balance
+  effects. Calendar dates use MySQL `DATE` values; month identifiers use
+  `YYYY-MM`. A snapshot is an end-of-day balance: transactions dated after the
+  prior snapshot through the target snapshot date are included.
 - Corrections and deletions update reports consistently.
 - Report totals are derived from saved records and expose their date basis.
 - A transfer or card payment is classified once and is not double counted.
@@ -222,8 +333,18 @@ placed in URLs or routine logs.
   routine logs or public URLs.
 - Account identifiers are masked before storage and credential fields are
   rejected.
-- Historical workbook plans, actuals, salary, and snapshots retain distinct
-  semantics; a plan or snapshot never becomes a cash expense or transaction.
+- Historical plans, actuals, salary, and snapshots are saved as the same
+  canonical entities used by live entry; plans, forecasts, subtotals, and
+  snapshots never become cash expenses or transactions.
+- Cutover balances anchor account calculations at an explicit date; only
+  posted transactions strictly after the anchor affect the post-cutover
+  balance. Historical transactions already reflected in that balance do not
+  affect it a second time.
+- Seed source keys and payload hashes make the external SQL seed rerunnable
+  without duplicate rows or silent replacement. Ambiguous transfers,
+  duplicates, missing dates/account mappings, and unexplained balance
+  differences remain unresolved until reviewed; no balancing entries are
+  invented.
 - Payslip source content and extracted values are private, user-reviewed, and
   never transmitted to a third party without an explicit decision.
 - Rental deposits are liabilities rather than rental income, and net cash flow

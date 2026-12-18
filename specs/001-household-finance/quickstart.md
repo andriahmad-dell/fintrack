@@ -5,9 +5,11 @@
 - PHP and MySQL compatibility has been verified for local Laragon and the
   Hostinger plan.
 - Local and production configuration are separate.
-- The test runner and spreadsheet reader are compatible with the verified PHP
-  version.
+- The test runner is compatible with the verified PHP version.
 - A test user and isolated test database are available.
+- All seed and cutover checks use synthetic data only. Do not load real
+  workbooks, real SQL payloads, or real reconciliation reports into Git,
+  fixtures, CI logs, or web-accessible paths.
 
 ## Validation Scenarios
 
@@ -30,10 +32,12 @@
    - Verify exact differences are shown.
    - Verify transfers and card payments are not double counted.
 
-6. Import a CSV/Excel file.
-   - Verify preset mappings are shown and require confirmation.
-   - Verify invalid and duplicate rows are visible.
-   - Verify cancellation or skip does not create partial records.
+6. Verify historical seed persistence and dashboard behavior using synthetic
+   fixtures.
+   - Verify seeded canonical records display without source files or an app
+     importer.
+   - Verify plans, forecasts, subtotals, and snapshots are not counted as cash
+     flow and cutover activity is not counted twice.
 
 7. Review reports.
    - Verify every total exposes its date basis and drill-down records.
@@ -75,15 +79,22 @@
     - Verify only masked identifiers are shown and stored.
     - Verify passwords, PINs, and full payment credentials are rejected.
 
-16. Bootstrap historical records from the supplied Excel workbooks.
-    - Verify monthly plans/actual expenses, salary, balances, dates, and notes
-      are mapped to persistent records in preview.
-    - Verify source and target totals reconcile by period and record type, with
-      unresolved differences blocking approval.
-    - Verify duplicate files/rows require an explicit decision and approval is
-      atomic.
-    - Verify the initial dashboard uses saved history and excludes planned
-      amounts and balance snapshots from cash movement totals.
+16. Validate SQL seed idempotency and account cutover with synthetic fixtures
+    in a local MySQL database.
+    - For each seeded account, show historical snapshot intervals calculated
+      from prior confirmed balances, plus cutoff date, confirmed reference
+      balance, application-computed balance, difference, and unresolved rows.
+    - An account without a prior confirmed balance anchor is reported as
+      underdetermined; no balancing amount is fabricated.
+    - Run the same seed twice and verify no duplicate rows or balance changes.
+    - Apply the first post-cutover transaction and verify the calculated balance
+      changes exactly once.
+    - Include ambiguous transfers, duplicate entries, missing dates/account
+      mappings, and unexplained differences as flagged test cases; verify no
+      balancing entries are fabricated.
+    - Verify a matching balance does not claim that history is complete.
+    - Verify seeded rows belong to the selected owner and are denied to another
+      user.
 
 17. Enter salary manually and review an uploaded payslip PDF/image.
     - Verify varying layouts and line items show source text, confidence,
@@ -111,20 +122,23 @@
 
 - Unit tests for exact monetary arithmetic and rounding.
 - Integration tests for budgets, bills, income, snapshots, reports, and goals.
-- Contract tests for import preview and atomic approval.
+- Synthetic seed-to-dashboard and seed/cutover checks; no application import
+  endpoints or importer tests exist.
 - Authorization tests for every sensitive read and state-changing request.
 - Responsive layout, keyboard-accessibility, touch-target, and profile-flow
   tests at representative phone and desktop viewports.
 - Secure file tests for profile-photo type, size, metadata, storage, and removal.
-- Historical workbook tests for mapping, reconciliation, duplicate protection,
-  approval, atomic persistence, and initial dashboard calculations.
+- Synthetic local-MySQL seed tests for idempotent reruns, per-account cutover
+  reconciliation, initial dashboard calculations, owner isolation, and the
+  first post-cutover transaction.
 - Payslip tests for changing layouts, line items, confidence/unknown fields,
   correction/approval, optional retention, and third-party privacy boundaries.
 - Consumption tests for categories, optional usage, compatible-unit comparison,
   and expense single-counting.
 - Rental tests for leases, rent lifecycle, deposits, vacancy, costs, net cash
   flow, authorization, and single-count linked movements.
-- Responsive phone/desktop and accessibility tests for the new import,
-  payslip-review, consumption, and rental workflows.
+- Responsive phone/desktop and accessibility tests for dashboard and normal
+  post-cutover entry, payslip review, consumption entry and analytics, and
+  separate house/apartment rental tracking.
 - Regression tests for every defect fixed.
 - Diff checks and test-suite result review before completion or deployment.

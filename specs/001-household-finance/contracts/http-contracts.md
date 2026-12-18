@@ -31,17 +31,29 @@ Bank and digital-wallet account requests accept only a provider/name and a
 safe masked identifier. Requests containing a full identifier, banking
 password, PIN, or full payment credential are rejected.
 
-## Historical Bootstrap and Payslip Review
+## Historical Seed Boundary and Payslip Review
 
-- `POST /imports` creates a one-time historical bootstrap batch from a
-  user-selected Excel workbook.
-- `POST /imports/{id}/mapping` confirms sheet and column mappings.
-- `GET /imports/{id}/preview` returns mapped rows, validation warnings,
-  duplicate matches, and source context.
-- `GET /imports/{id}/reconciliation` returns source-to-target totals grouped by
-  period and record type, including unresolved differences.
-- `POST /imports/{id}/approval` atomically saves only explicitly approved rows
-  after duplicate decisions and reconciliation review.
+Historical workbooks are transformed outside the application into a private,
+rerunnable SQL seed targeting the canonical MySQL schema. This setup procedure
+has no application routes, upload UI, parser, mapping/preview flow, importer
+permissions, or administrator import interface. Seeded and live records use
+the same domain model.
+
+The seed assigns the intended owner and explicit canonical account for each
+record, uses stable per-record source keys and payload hashes, and reports
+conflicting source keys rather than silently updating existing records. It
+remains private and outside Git, fixtures, CI logs, and web-accessible paths.
+
+Cutover uses a confirmed end-of-day balance and explicit cutoff date per
+account. The live application balance calculation anchors at that opening
+balance and applies only posted transactions dated strictly after the cutoff.
+Historical snapshot intervals use the prior confirmed snapshot plus posted,
+mapped transactions through the target snapshot's end-of-day. If there is no
+prior confirmed balance, the interval is underdetermined and remains unresolved.
+Reconciliation reports the cutoff, reference and computed balances, difference,
+and unresolved rows by account. Matching balances do not prove complete
+history; no balancing entries are invented.
+
 - `POST /payslips` begins a salary intake from a PDF or image.
 - `GET /payslips/{id}/review` returns extracted fields and line items with
   source text, confidence/unknown status, and correction fields.
@@ -89,17 +101,6 @@ Deposits are not income, and due amounts are not treated as received cash.
 
 Photo requests reject malformed, unsafe, or unsupported files. Password
 responses never include password values or secrets.
-
-## Imports
-
-- `POST /imports` uploads a user-selected CSV/Excel file.
-- `POST /imports/{id}/mapping` confirms source-to-field mappings.
-- `GET /imports/{id}/preview` returns rows, warnings, duplicates, and source
-  context.
-- `POST /imports/{id}/approval` atomically saves only approved rows.
-
-Approval fails when required rows are unresolved, duplicates are unreviewed,
-or the preview is stale.
 
 ## Reports and Goals
 

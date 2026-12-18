@@ -16,9 +16,6 @@
   generated? → A: Use 2.5% of monthly take-home salary, 5% of rental income,
   and let the user enter a custom percentage for other income; all values remain
   configurable and the estimate remains non-authoritative.
-- Q: How should sample workbook mappings be handled? → A: Provide preset mappings
-  for known sample sheets and columns, but require the user to confirm them
-  before an import is applied.
 - Q: When should a balance snapshot be marked for review? → A: Use exact
   reconciliation; any difference between the snapshot and underlying records
   must remain visible for review.
@@ -178,41 +175,7 @@ transfers and card payments are shown as movements rather than new expenses.
 
 ---
 
-### User Story 6 - Import CSV/Excel Records Safely (Priority: P1)
-
-The user selects a CSV/Excel file, maps columns, previews records, resolves
-warnings, and applies only an approved import.
-
-**Why this priority**: Safe migration from existing spreadsheets is a core
-reason for adopting FinTrack.
-
-**Independent Test**: Import a file with valid, invalid, and duplicate rows,
-then verify that only the approved rows are saved and all warnings are visible.
-
-**Acceptance Scenarios**:
-
-1. **Given** a user-selected file is opened, **When** the user maps source
-   columns to supported fields, **Then** the application shows a preview with
-   date, amount, category/source, account, and warnings.
-2. **Given** required fields are missing or malformed, **When** the preview is
-   generated, **Then** the application marks affected rows and does not save
-   them automatically.
-3. **Given** invalid rows are present, **When** the user corrects, skips, or
-   cancels them, **Then** the application applies only the explicitly approved
-   rows and explains any omitted rows.
-4. **Given** a likely duplicate file or row is detected, **When** the user
-   reviews the import, **Then** the application asks for a decision before
-   saving duplicates.
-5. **Given** a file contains ambiguous or irregular sheet layouts, **When** the
-   user reviews the mapping, **Then** the application does not silently infer
-   ambiguous columns or partially import the file.
-6. **Given** an import is applied, **When** the user audits a saved record,
-   **Then** the application provides original values or source-row context when
-   useful.
-
----
-
-### User Story 7 - Review Dashboard and Reports (Priority: P1)
+### User Story 6 - Review Dashboard and Reports (Priority: P1)
 
 The user reviews monthly, ranged, and annual reports with explicit reporting
 periods and drill-down to underlying records.
@@ -239,10 +202,18 @@ that every displayed total has an explicit basis and can be drilled down.
    period labels.
 5. **Given** planned and actual amounts differ, **When** the user reviews the
    report, **Then** planned amounts are distinguishable from cash that moved.
+6. **Given** the canonical database has historical records established before
+   launch, **When** the user opens a dashboard without any source workbook
+   present, **Then** the application reads the persisted records using the same
+   domain model as live activity.
+7. **Given** the user reviews a seeded historical account, **When** the
+   dashboard shows its balance, **Then** the account uses its confirmed
+   cutover-date opening balance and only posted transactions strictly after
+   cutover change that balance.
 
 ---
 
-### User Story 8 - Create and Track a Financial Goal (Priority: P2)
+### User Story 7 - Create and Track a Financial Goal (Priority: P2)
 
 The user creates, edits, archives, and tracks goals with target amounts,
 target dates, and progress entries.
@@ -265,7 +236,7 @@ remaining amount, and archive behavior.
 
 ---
 
-### User Story 9 - Configure and Review a Zakat Estimate (Priority: P2)
+### User Story 8 - Configure and Review a Zakat Estimate (Priority: P2)
 
 The user selects eligible income sources and assumptions, reviews the estimate,
 and keeps the estimate separate from actual contributions.
@@ -296,7 +267,7 @@ verify that inputs, assumptions, formula, period, and result are visible.
 
 ---
 
-### User Story 10 - Record a Contribution and Correct Records (Priority: P2)
+### User Story 9 - Record a Contribution and Correct Records (Priority: P2)
 
 The user records actual zakat or other giving separately from estimates and
 can correct or delete an owned record.
@@ -327,7 +298,7 @@ values, then correct and delete a record while preserving audit clarity.
 
 ---
 
-### User Story 11 - Use a Polished, Responsive Branded Interface (Priority: P1)
+### User Story 10 - Use a Polished, Responsive Branded Interface (Priority: P1)
 
 The user can enter and review finances from a phone or desktop through a
 consistent branded interface that preserves the existing CSS/JavaScript stack
@@ -365,7 +336,7 @@ and brand consistency.
 
 ---
 
-### User Story 12 - Manage a Secure User Profile (Priority: P2)
+### User Story 11 - Manage a Secure User Profile (Priority: P2)
 
 The user can change or remove a profile photo and change a password through
 authenticated, validated flows.
@@ -398,49 +369,7 @@ with valid and invalid inputs, and verify authorization and secure file handling
 
 ---
 
-### User Story 13 - Bootstrap Historical Finance from Excel Workbooks (Priority: P1)
-
-The user imports the supplied Excel workbooks once to establish a persistent
-historical record of monthly plans and actual expenses, salary, balances, dates,
-and notes, then reconciles the saved history before using the dashboard.
-
-**Why this priority**: Historical records are needed for meaningful initial
-reports and to prevent the user from re-entering existing financial history.
-
-**Independent Test**: Preview a historical workbook, map its data, reconcile
-monthly totals and balances, approve it, and verify persisted records appear in
-the initial dashboard without duplicate or partial saving.
-
-**Acceptance Scenarios**:
-
-1. **Given** the user selects a historical Excel workbook, **When** its sheets
-   are analyzed, **Then** the application previews candidate mappings for
-   monthly planned and actual expenses, salary history, balances, dates, and
-   notes without saving records.
-2. **Given** workbook sheets or columns are irregular or ambiguous, **When**
-   the preview is prepared, **Then** the application identifies unknown fields
-   and requires the user to map, correct, or exclude them rather than guessing.
-3. **Given** mapped history is previewed, **When** the user reconciles it,
-   **Then** the application shows source totals and target totals by period and
-   record type, highlights differences, and requires resolution or explicit
-   acceptance of documented differences before approval.
-4. **Given** the workbook contains rows or files already imported, **When**
-   duplicate detection runs, **Then** duplicates are identified and require an
-   explicit keep, skip, or replace decision before any records are saved.
-5. **Given** the user approves a valid historical import, **When** saving
-   completes, **Then** approved records are persisted atomically with source
-   workbook and row context, and the initial dashboard is calculated from those
-   saved records.
-6. **Given** the user cancels or an approved import fails, **When** the
-   operation ends, **Then** no partial records are left behind and the source
-   preview remains available for correction or retry.
-7. **Given** historical records include both plan and actual values, **When**
-   dashboard totals are calculated, **Then** planned amounts are not counted as
-   cash expenses and imported balances do not create duplicate transactions.
-
----
-
-### User Story 14 - Review and Approve Future Salary from Payslips (Priority: P1)
+### User Story 12 - Review and Approve Future Salary from Payslips (Priority: P1)
 
 The user can enter salary manually or provide a payslip PDF/image for text
 extraction or OCR, review and correct extracted fields and line items, and
@@ -482,7 +411,7 @@ verify that only approved values persist and original-file retention is optional
 
 ---
 
-### User Story 15 - Review Household Consumption and Usage (Priority: P2)
+### User Story 13 - Review Household Consumption and Usage (Priority: P2)
 
 The user records and analyzes household consumption expenses for electricity,
 water, phone/mobile, internet, household costs, and vehicle fuel/maintenance,
@@ -518,7 +447,7 @@ payment only once.
 
 ---
 
-### User Story 16 - Manage the House and Apartment Rentals (Priority: P1)
+### User Story 14 - Manage the House and Apartment Rentals (Priority: P1)
 
 The user manages rental activity separately for one house and one apartment,
 including tenants and leases, rent due and paid, deposits, vacancy, operating
@@ -566,8 +495,6 @@ combined net cash flow without duplicate income or expense counting.
   month remains preserved.
 - A salary can have zero pay, variable components, or a component value that
   does not reconcile to take-home pay.
-- An import contains missing, malformed, ambiguous, or extra fields.
-- An import contains likely duplicate files or rows and requires a user decision.
 - A transfer or credit-card payment is not counted as a new expense when the
   underlying purchase is already recorded.
 - A balance snapshot does not reconcile to underlying records; the difference
@@ -590,11 +517,18 @@ combined net cash flow without duplicate income or expense counting.
   values; controls remain usable and values remain readable.
 - A keyboard-only user reaches a form or dialog; focus stays visible and no
   control becomes unreachable.
-- A historical workbook has multiple header rows, missing dates, duplicate
-  sheets, formula cells, unknown columns, or totals that do not reconcile; it
-  remains unsaved until mapping and differences are reviewed and approved.
-- A bootstrap file is retried or imported under a different filename; content
-  fingerprints and row-level duplicate review prevent accidental duplication.
+- A private seed source row has ambiguous transfers, duplicate entries, missing
+  dates, or unresolved account mappings; it is flagged for preparation review
+  and is not converted into an invented or guessed ledger entry.
+- Historical activity is already reflected in a confirmed cutover balance; it
+  remains available as historical domain data but is not applied again to the
+  post-cutover account balance.
+- A private seed is rerun or its source content changes; stable source keys
+  prevent duplicate rows, and conflicting content under an existing key is
+  reported rather than silently overwritten.
+- A seeded ledger does not reconcile to a confirmed account cutoff balance;
+  the difference and unresolved rows remain visible, and no balancing entry
+  is fabricated.
 - A payslip contains an unreadable scan, unsupported format, changing layout,
   low-confidence value, or unknown line item; it is flagged for correction and
   cannot be saved without review and approval.
@@ -635,12 +569,12 @@ combined net cash flow without duplicate income or expense counting.
 - **FR-009**: The system MUST preserve a link between salary summaries and
   component records and flag mismatches without changing either value.
 - **FR-010**: The system MUST allow a stored payslip image/PDF to be optional.
-- **FR-011**: The system MUST support manually entered and user-provided
-  spreadsheet salary records.
+- **FR-011**: The system MUST support manually entered salary records and
+  review-first payslip PDF/image salary drafts.
 - **FR-012**: The system MUST allow user-defined income sources and preserve
   fiscal-year or quarter metadata when supplied.
 - **FR-013**: The system MUST allow accounts to be defined and opening/current
-  balances to be entered or imported with dates.
+  balances to be entered with dates.
 - **FR-014**: The system MUST preserve dated account balance snapshots without
   replacing prior snapshots.
 - **FR-015**: The system MUST keep income, expense, account transfer,
@@ -652,21 +586,6 @@ combined net cash flow without duplicate income or expense counting.
   review without changing the snapshot.
 - **FR-017**: The system MUST show the source account or payment method when
   known.
-- **FR-018**: The system MUST support CSV/Excel imports for transactions,
-  monthly budgets, salary records, and account balances where practical.
-- **FR-019**: The system MUST provide column mapping and a preview before any
-  import is applied.
-- **FR-019A**: The system MUST offer preset mappings for known sample workbook
-  sheets and columns, but MUST require the user to confirm every mapping before
-  applying an import.
-- **FR-020**: The system MUST show date, amount, category/source, account, and
-  warnings in an import preview.
-- **FR-021**: The system MUST validate required fields and formats, mark invalid
-  rows, and allow correction, skip, or cancel without partial automatic import.
-- **FR-022**: The system MUST detect likely duplicate files or rows and ask
-  before importing duplicates.
-- **FR-023**: The system MUST preserve original values or source-row context
-  where useful for auditing.
 - **FR-024**: The system MUST generate income-zakat estimates only from
   explicitly selected sources and assumptions.
 - **FR-025**: The system MUST make rates, eligible sources, timing, thresholds,
@@ -730,18 +649,40 @@ combined net cash flow without duplicate income or expense counting.
   MUST remain an explicit planning decision.
 - **FR-049**: The system MUST remain a responsive web application and MUST NOT
   require native iOS or Android applications.
-- **FR-050**: The system MUST support a one-time historical bootstrap import
-  from the user's Excel workbooks for monthly planned and actual expenses,
-  salary history, balances, dates, and notes.
-- **FR-051**: Historical bootstrap imports MUST provide sheet/column mapping,
-  row-level preview, validation, duplicate protection, reconciliation by
-  period and record type, and explicit user approval before saving.
-- **FR-052**: Historical import approval MUST persist approved rows atomically
-  with source file and row context; cancellation, unresolved rows, or failure
-  MUST NOT leave partial records.
-- **FR-053**: The initial dashboard MUST be based on approved, saved historical
-  records; planned values and balance snapshots MUST NOT be counted as cash
-  movements or expenses.
+- **FR-050**: Before launch, an external one-time preparation step MUST turn
+  historical workbooks into a private, rerunnable SQL seed targeting the
+  canonical MySQL schema; this is a database setup operation, not an application
+  import feature, user-facing workflow, or administrator importer.
+- **FR-051**: Historical transactions, income, salary components, plans, and
+  snapshots MUST use the same canonical domain model as live records, and the
+  dashboard MUST read persisted records without requiring source workbooks.
+- **FR-052**: The private seed MUST use stable source-derived duplicate keys
+  and payload fingerprints for each canonical record type; rerunning identical
+  seed SQL MUST create no duplicate rows or balance changes, and conflicting
+  content under an existing key MUST be reported rather than silently replaced.
+- **FR-053**: The seed MUST assign every record to the explicitly selected
+  owner, preserve source-row provenance where appropriate, and MUST NOT expose
+  the seed, source files, payload, or reconciliation report through web paths,
+  Git, fixtures, or CI logs.
+- **FR-065**: Cutover MUST specify one explicit cutoff date and confirmed
+  end-of-day reference balance for every mapped account. Each account's opening
+  balance and date MUST anchor to that confirmed cutoff; the live application
+  balance calculation MUST apply only posted ledger transactions dated
+  strictly after that cutoff.
+- **FR-066**: Seeded historical transactions at or before cutover MUST NOT be
+  applied again to the post-cutover balance. Plans, forecasts, subtotals,
+  balance snapshots, and non-cash records MUST NOT be treated as cash flow.
+- **FR-067**: Seed reconciliation MUST use the application's actual per-account
+  balance calculation to compare each historical reported balance with the
+  prior confirmed balance plus mapped posted transactions through that
+  snapshot's end-of-day. It MUST report the cutoff, reference balance,
+  computed balance, difference, and unresolved source rows for every account.
+  If no prior confirmed balance anchor exists, reconciliation MUST identify the
+  history as underdetermined rather than inventing one. Matching balances MUST
+  NOT be presented as proof of complete history.
+- **FR-068**: Seed preparation MUST flag ambiguous transfers, probable
+  duplicates, missing dates, missing or ambiguous account mappings, and
+  unexplained differences for review. It MUST NOT invent balancing entries.
 - **FR-054**: The system MUST retain the existing manual salary-entry workflow
   and support future payslip PDF/image intake for text extraction or OCR.
 - **FR-055**: Payslip extraction MUST support variable layouts and line items,
@@ -766,20 +707,26 @@ combined net cash flow without duplicate income or expense counting.
   vacancy, operating costs, and per-property and combined net cash flow.
 - **FR-062**: Rental deposits MUST remain distinct from income, and rental
   amounts linked to general income/expense records MUST NOT be counted twice.
-- **FR-063**: The system MUST authorize every import, payslip, consumption, and
-  rental read/write on the server and keep the associated data private.
+- **FR-063**: The system MUST authorize every payslip, consumption, and rental
+  read/write on the server and keep the associated data private.
 - **FR-064**: A payment, bill, budget actual, consumption detail, rental rent,
   deposit, or operating cost that describes the same cash movement MUST be
   linked or classified so that dashboards and reports count that movement once.
 
 ### Key Entities *(include if feature involves data)*
 
+- **User**: An authenticated owner identity whose canonical identifier scopes all
+  private financial records.
 - **Monthly Budget**: A reporting month containing named planned line items,
   categories, and separately recorded actual values.
+- **Budget Line Item**: A planned category amount whose actuals link to saved
+  cash-movement records rather than duplicating them.
 - **Bill**: A recurring or one-time commitment with due date, status, actual
   amount, paid date, payment account/method, and notes.
 - **Income Record**: A salary or other-income record with period, received
   date, source, amount, and optional metadata.
+- **Income Source**: A user-defined source label retained for historical
+  records when later made inactive.
 - **Salary Component**: A named component of a salary record, including
   earnings, allowances, contributions, deductions, or take-home pay.
 - **Account**: A bank, cash, card, or digital-wallet account with a name,
@@ -790,11 +737,10 @@ combined net cash flow without duplicate income or expense counting.
   linked to an account when known.
 - **Balance Snapshot**: A dated account balance checkpoint that remains
   separate from transactions.
-- **Import Batch**: A user-selected file, mapping, preview, validation result,
-  and approved row set.
-- **Historical Bootstrap Import**: A one-time workbook import with mapped
-  monthly plan/actual expenses, salary, balances, dates, notes, reconciliation,
-  duplicate decisions, and approved source-row provenance.
+- **Seed Provenance**: A stable source-derived record key and source payload
+  fingerprint attached to canonical records established by the private SQL
+  seed, used for idempotent reruns without creating an application import
+  workflow.
 - **Payslip Review**: A user-reviewed extraction of salary fields and line
   items, including source text, confidence/unknown flags, corrections,
   approval, and optional original-document retention.
@@ -830,8 +776,9 @@ combined net cash flow without duplicate income or expense counting.
   cross-month payment, without assistance.
 - **SC-003**: At least 95% of users can enter a variable salary with component
   details and identify a mismatch for review.
-- **SC-004**: At least 90% of users can complete a CSV/Excel import preview,
-  resolve invalid rows, and approve a valid import without assistance.
+- **SC-004**: 100% of synthetic seed-to-dashboard tests show persisted
+  historical domain records without requiring source workbooks or an
+  application importer.
 - **SC-005**: 100% of generated reports identify the date/period basis and
   provide drill-down to the underlying saved records.
 - **SC-006**: 100% of account transfers and card payoffs are classified without
@@ -844,8 +791,9 @@ combined net cash flow without duplicate income or expense counting.
   assistance.
 - **SC-010**: At least 90% of users can correct or delete an owned record and
   verify that report totals update consistently.
-- **SC-011**: 100% of tested invalid or duplicate import scenarios are blocked
-  from automatic saving and require explicit user action.
+- **SC-011**: 100% of synthetic seed reruns produce no duplicate rows or
+  balance changes, and conflicting source keys are reported rather than
+  silently overwritten.
 - **SC-012**: Users can complete a monthly review of income, bills, budgets,
   accounts, goals, and giving in 10 minutes or less in a representative
   workflow.
@@ -863,14 +811,15 @@ combined net cash flow without duplicate income or expense counting.
   payment credential.
 - **SC-017**: At least 90% of users can change or remove a profile photo and
   change a password without assistance.
-- **SC-018**: 100% of approved historical bootstrap test cases reconcile the
-  imported source totals against saved records by period and record type, or
-  show an explicit accepted difference; none save unresolved rows.
-- **SC-019**: 100% of repeated or renamed bootstrap-file test cases identify
-  previously imported files or rows for user review before saving duplicates.
-- **SC-020**: 100% of tested dashboard totals after bootstrap are derived from
-  saved history and exclude duplicate plan, snapshot, transfer, and payment
-  representations.
+- **SC-018**: 100% of synthetic seed fixtures reconcile each mapped account's
+  historical snapshot intervals from a prior confirmed balance using the
+  application's actual balance calculation and show cutoff,
+  reference/computed balances, differences, and unresolved rows.
+- **SC-019**: 100% of seed rerun tests use stable source keys to avoid duplicate
+  rows or balance changes, including when a seed payload is applied again.
+- **SC-020**: 100% of synthetic dashboards derive historical totals from
+  persisted canonical records, exclude plans/forecasts/snapshots/subtotals
+  from cash flow, and do not double count cutover activity.
 - **SC-021**: 100% of payslip extraction test cases with low-confidence or
   unknown fields are flagged, and no payslip-derived record is saved before
   explicit user approval.
@@ -882,11 +831,17 @@ combined net cash flow without duplicate income or expense counting.
 - **SC-024**: 100% of rental test cases show due, paid, outstanding, deposit,
   vacancy, property costs, and net cash flow separately without double
   counting linked cash movements.
-- **SC-025**: 100% of tested historical import, payslip, consumption, and
-  rental operations deny cross-user access.
+- **SC-025**: 100% of tests deny cross-user access to seeded records, payslip
+  drafts, consumption records/analytics, and rental data.
 - **SC-026**: At least 95% of representative phone and desktop workflows for
-  historical import, salary review, consumption entry, and rental review
+  dashboard and normal post-cutover entry, payslip review, consumption entry
+  and analytics, and separate house/apartment rental tracking
   complete without horizontal page scrolling or inaccessible controls.
+- **SC-027**: 100% of synthetic cutover tests show each account's explicit
+  cutoff, reference balance, computed balance, difference, and unresolved rows;
+  history without a prior confirmed balance anchor is reported as
+  underdetermined, and no test treats a matching balance as proof that history
+  is complete.
 
 ## Assumptions
 
@@ -894,8 +849,8 @@ combined net cash flow without duplicate income or expense counting.
   finances in Indonesia.
 - The initial currency is Indonesian rupiah (IDR), and no automatic currency
   conversion or exchange-rate inference is required.
-- Manual entry and user-provided CSV/Excel imports are the initial data-entry
-  methods.
+- Manual entry is the live data-entry method from cutover onward; there is no
+  CSV/Excel import feature.
 - Existing Excel workbooks and payslip PDFs are examples of workflow and
   record structure, not policy or authoritative calculation rules.
 - A stored payslip image/PDF is optional and not needed to complete salary
@@ -906,9 +861,19 @@ combined net cash flow without duplicate income or expense counting.
 - Exact runtime, hosting, and deployment constraints are deferred to planning.
 - The first release is a responsive web application rather than native iOS or
   Android.
-- The supplied Excel workbooks are one-time historical bootstrap sources, not
-  a recurring synchronization feed; future updates use manual entry or the
-  reviewed payslip workflow.
+- Existing workbooks are used only by an external, private, one-time preparation
+  step that produces a rerunnable SQL seed targeting the canonical MySQL schema.
+  The seed and real workbook data stay outside the application repository and
+  web-accessible paths.
+- At cutover, each mapped account uses a confirmed end-of-day balance at an
+  explicit cutoff date as its opening balance; only posted transactions dated
+  strictly after that date change the live account balance.
+- Historical activity already reflected in a cutover balance is not applied
+  again. Historical cash records, budget plans, salary, and snapshots retain
+  their canonical record types and distinct cash-flow semantics.
+- The seed is idempotent by stable per-record source keys and payload
+  fingerprints; ambiguous transfers, duplicates, missing dates/account mappings,
+  and unexplained differences require review, never fabricated adjustments.
 - The initial rental scope is one house and one apartment; household
   consumption analytics cover the named categories and do not imply automated
   utility-provider integrations.
@@ -926,11 +891,12 @@ combined net cash flow without duplicate income or expense counting.
 
 - Confirmed scope: one-person household finances, IDR, monthly budgets,
   recurring/one-time bills, salary and other income, accounts and snapshots,
-  safe spreadsheet imports, goals, dashboard/reports, and configurable zakat
+  goals, dashboard/reports, and configurable zakat
   estimates with actual contributions, a polished responsive web interface,
-  secure profile management, multiple bank/digital-wallet accounts, one-time
-  historical Excel bootstrap, reviewed payslip extraction, consumption
-  analytics, and separate house/apartment rental management.
+  secure profile management, multiple bank/digital-wallet accounts, historical
+  records established via a private external SQL seed, reviewed payslip
+  extraction, consumption analytics, and separate house/apartment rental
+  management.
 - Confirmed exclusions: direct bank integrations, automatic bank scraping,
   investment trading, tax filing, multi-user collaboration, tax advice,
   investment advice, and religious rulings.
@@ -944,8 +910,12 @@ combined net cash flow without duplicate income or expense counting.
   native iOS and Android are excluded.
 - Confirmed credential boundary: banking passwords, PINs, full payment
   credentials, and bank login credentials must never be stored.
-- Confirmed import boundary: historical workbooks are imported once through
-  preview, reconciliation, duplicate protection, and explicit approval.
+- Confirmed seed boundary: a private external one-time preparation step creates
+  a rerunnable SQL seed against the canonical schema; no workbook uploader,
+  parser, mapping/preview UI, app importer, or admin importer is in scope.
+- Confirmed cutover boundary: account opening balances are confirmed at an
+  explicit cutoff and the seeded ledger is reconciled with the application's
+  actual account-balance calculation. No balancing entries are invented.
 - Confirmed payslip boundary: all extracted values require user review and
   approval before saving; originals are optional and third-party transmission
   requires an explicit privacy/provider decision.
@@ -955,9 +925,13 @@ combined net cash flow without duplicate income or expense counting.
 
 ## Open Questions for Planning
 
-- The Excel workbooks are not present in the repository snapshot; what are the
-  source filenames, worksheets, header layouts, and any workbook-specific
-  reconciliation rules?
+- The external seed preparation still requires private inspection of the source
+  workbooks and confirmed per-account cutoff balances; neither source data nor
+  seed SQL should be committed or added to fixtures/CI.
+- What exact cutoff date and source periods should be used for each account,
+  which supplied balance evidence is authoritative, and is there a prior
+  confirmed balance snapshot for each account to independently reconcile its
+  historical transactions?
 - Which extraction approach should be selected for PDF/image payslips, and
   should processing remain local-only? Any third-party provider requires an
   explicit privacy and provider decision before transmission.

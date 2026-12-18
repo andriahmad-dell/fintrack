@@ -1,5 +1,16 @@
 # Phase 0 Research
 
+## Environment Verification Status
+
+The local executable probe found no `php`, `mysql`, `mysqld`, or `composer`
+command and no local MySQL/MariaDB Windows service. Docker Desktop's executable
+is present, but its daemon was unavailable in the earlier environment check.
+No production database was accessed. The Hostinger PHP/MySQL versions,
+extensions, resource limits, and plan capabilities remain unverified; dependent
+runtime and package choices remain blocked rather than assumed. The SQL
+foundation migration may be authored with conservative MySQL syntax, but it
+cannot be runtime-validated in this checkout.
+
 ## Decision: PHP/MySQL web application without an assumed framework
 
 **Rationale**: The constitution requires PHP and MySQL, but exact PHP/MySQL
@@ -16,7 +27,7 @@ constraints.
 
 ## Decision: Separate domain, HTTP, and persistence responsibilities
 
-**Rationale**: Financial calculations, authorization, import validation, and
+**Rationale**: Financial calculations, authorization, seed reconciliation, and
 reporting are security-sensitive and must be testable independently.
 
 **Alternatives considered**:
@@ -44,15 +55,53 @@ snapshot date can differ. Reports must store and expose the period basis.
 - Automatically choosing a date: rejected because it could silently change
   financial reporting.
 
-## Decision: Keep import review atomic
+## Decision: Prepare historical data outside the application
 
-**Rationale**: The specification requires preview, correction/skip/cancel,
-duplicate review, and no silent partial import. An approved batch will be
-saved atomically only after the user confirms the mapping and rows.
+**Rationale**: Historical workbooks are transformed by a private, one-time
+preparation step into rerunnable SQL targeting the canonical MySQL schema. The
+application has no workbook upload, parsing, mapping, preview, approval, or
+administrator import feature. Historical and live financial records use the
+same domain entities, and dashboards read persisted records.
+
+The private preparation must use stable per-record source keys and payload
+hashes, map every row to the intended `owner_id` and explicit canonical account,
+and report conflicts rather than overwrite mismatched records. Real workbooks,
+seed SQL, and reconciliation reports remain outside Git, fixtures, CI logs, and
+web-accessible paths. Only synthetic fixtures may be used for local and CI
+verification.
 
 **Alternatives considered**:
-- Immediate row-by-row saving: rejected because partial imports are prohibited.
-- Automatic duplicate handling: rejected because the user must decide.
+- An in-app or administrator workbook importer: rejected by the requested
+  application boundary.
+- A one-off non-rerunnable SQL script: rejected because safe retry and
+  repeatability are required.
+- Guessing source mappings, duplicate resolution, or account assignments:
+  rejected; ambiguous data remains flagged for private review.
+
+## Decision: Anchor each account at a confirmed cutover balance
+
+**Rationale**: Each account uses an explicit cutoff date and confirmed
+end-of-day balance as its opening balance. The same application balance
+calculation reconciles historical snapshot intervals from the prior confirmed
+snapshot through the current snapshot's end-of-day using posted, mapped
+transactions. If no prior confirmed balance exists, history is underdetermined
+and remains unresolved. The live calculation applies only posted transactions
+dated strictly after the cutover date; earlier transactions remain available
+for historical reports but do not alter the anchored post-cutover balance.
+
+Reconciliation output records cutoff, reference balance, computed balance,
+difference, and unresolved source rows by account. A matching balance is not
+proof that history is complete. Plans, forecasts, subtotals, and snapshots are
+not cash movements; no balancing entries are invented.
+
+**Alternatives considered**:
+- Count all historical transactions against a cutoff balance: rejected because
+  it double counts activity already reflected in that balance.
+- Alter opening balances to force reconciliation: rejected because it hides
+  unexplained differences and invents balancing entries.
+- Treat the cutover anchor itself as proof that earlier history reconciles:
+  rejected because that comparison is tautological; a prior confirmed snapshot
+  is required for an independent historical interval check.
 
 ## Decision: Use configurable, non-authoritative zakat assumptions
 
@@ -76,22 +125,6 @@ responsive, touch-friendly, and accessible on phone and desktop.
 - Assume a frontend framework: rejected because no existing stack exists.
 - Add a framework without verified compatibility: rejected by the constitution.
 - Use native iOS/Android: rejected by the clarified responsive-web requirement.
-
-## Decision: Treat historical Excel workbooks as one-time bootstrap sources
-
-**Rationale**: Workbook data establishes persistent history for monthly budget
-plans/actuals, salary, balances, dates, and notes. Preview, source/target
-reconciliation, duplicate review, explicit approval, and atomic persistence
-prevent historical records from being silently altered or imported twice. The
-dashboard is derived from approved saved records, not from an uncommitted file.
-
-**Alternatives considered**:
-- Recurring synchronization from the workbooks: rejected by the one-time
-  historical-bootstrap requirement.
-- Direct save during parsing: rejected because user review and reconciliation
-  must precede persistence.
-- Guessing workbook layouts: rejected; actual workbooks were not present in the
-  repository snapshot and mappings remain an implementation gate.
 
 ## Decision: Require human review before saving extracted salary data
 
@@ -128,8 +161,9 @@ compatible units; refundable deposits are not rental income.
 - Masking format and validation rule for bank/wallet identifiers.
 - Formal accessibility standard and representative browser/viewport matrix.
 - Logo source, brand colors, and required export formats.
-- Historical workbook filenames, sheets, header rows, formulas, date formats,
-  and reconciliation rules; no workbook is present in the repository snapshot.
+- Private source workbook layouts, mapping decisions, and confirmed cutoff
+  balances must be resolved outside the repository before the real seed is
+  prepared. These are not blockers to synthetic schema/cutover testing.
 - Payslip PDF/image formats and size limits, extraction/OCR engine, confidence
   thresholds, provider and privacy decision, and original retention duration.
 - Supported unit catalog and any approved conversions for consumption analytics.
@@ -147,7 +181,7 @@ verifies them:
 - Exact PHP version available in Laragon and on Hostinger.
 - Exact MySQL engine/version and required extensions.
 - Hostinger plan resource limits and supported deployment mechanism.
-- Compatible test runner and spreadsheet reader versions.
+- Compatible test runner version.
 - Production deployment and rollback capabilities.
 
 These gates must be documented in the plan or setup guide before dependencies

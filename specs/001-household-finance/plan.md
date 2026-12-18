@@ -5,17 +5,19 @@
 
 ## Summary
 
-Build a private, one-person household-finance web application for manual entry,
-a one-time historical Excel bootstrap, and reviewed future salary updates. The
-application will preserve planned and actual financial values, report in
-explicit periods, reconcile account snapshots, and generate configurable,
-non-authoritative zakat estimates. It will provide consumption analytics and
-separate management of one house and one apartment rental, while preventing
-double counting across related records. The interface will be polished,
-branded with an app logo, responsive and touch-friendly on phone and desktop,
-and preserve the existing CSS/JavaScript stack where practical. Profile-photo
-and password changes, plus masked bank-account/digital-wallet management, remain
-in scope.
+Build a private, one-person household-finance web application for manual
+post-cutover entry and reviewed future salary updates. Historical workbook data
+is prepared externally as a private, rerunnable SQL seed targeting the canonical
+MySQL schema; this is a database setup operation, not an app feature. Historical
+and live activity use the same domain model. The application preserves planned
+and actual values, reports explicit periods, reconciles account snapshots and
+cutover balances, and generates configurable, non-authoritative zakat
+estimates. It provides consumption analytics and separate management of one
+house and one apartment rental, while preventing double counting across related
+records. The interface is polished, branded with an app logo, responsive and
+touch-friendly on phone and desktop, and preserves the existing CSS/JavaScript
+stack where practical. Profile-photo and password changes, plus masked
+bank-account/digital-wallet management, remain in scope.
 
 The implementation direction is PHP with MySQL, local development through
 Laragon, and deployment to the user's Hostinger plan. Exact runtime versions,
@@ -27,18 +29,20 @@ validation constraints rather than assumptions.
 **Language/Version**: PHP; exact version to verify against Laragon and Hostinger
 
 **Primary Dependencies**: Minimal PHP standard-library implementation; any
-framework, spreadsheet reader, PDF/text extractor, or OCR dependency requires
-verified compatibility with the actual PHP and Hostinger constraints. Inspect
-the application assets before UI work and preserve the existing CSS/JavaScript
-stack where practical. No stack or manifest was found in the repository
-snapshot; do not assume one.
+framework, PDF/text extractor, or OCR dependency requires verified compatibility
+with the actual PHP and Hostinger constraints. Inspect the application assets
+before UI work and preserve the existing CSS/JavaScript stack where practical.
+No application code, CSS/JavaScript stack, or manifest was found in the
+repository checkout; do not assume one. Workbook parsing belongs only to the
+external private seed-preparation process and is not an application dependency.
 
 **Storage**: MySQL; exact engine/version and required extensions to verify
 
-**Testing**: Automated unit, integration, authorization, historical import and
-reconciliation, payslip extraction/review/privacy, financial calculation,
-consumption, rental cash-flow/double-counting, responsive-layout, accessibility,
-and secure-file tests; runner selected after PHP compatibility verification
+**Testing**: Automated unit, integration, authorization, financial calculation,
+synthetic SQL-seed idempotency/cutover/reconciliation/dashboard, payslip
+extraction/review/privacy, consumption, rental cash-flow/double-counting,
+responsive-layout, accessibility, and secure-file tests; runner selected after
+PHP compatibility verification
 
 **Target Platform**: Browser-based web application on the verified Hostinger
 plan, with local Laragon development
@@ -47,11 +51,13 @@ plan, with local Laragon development
 server-side validation, responsive for phone and desktop browsers
 
 **Performance Goals**: Complete representative monthly review in 10 minutes;
-import preview must return usable row-level feedback without silent truncation
+seed cutover verification must reconcile every mapped account and report every
+unresolved source row without truncation
 
 **Constraints**: IDR precision, exact reconciliation, private-data isolation,
-one-time historical Excel bootstrap plus manual future updates and reviewed
-payslip intake, no payslip transmission to a third party without an explicit
+external private one-time SQL seed using the canonical schema plus manual
+post-cutover entry and reviewed payslip intake, no application CSV/Excel
+importer, no payslip transmission to a third party without an explicit
 privacy/provider decision, no bank credentials or bank integrations, masked
 account identifiers, optional payslip-original retention, no native iOS/Android
 application, secure profile-photo handling, and single-count cash movements
@@ -70,12 +76,13 @@ historical workbooks as one-time sources; bounded by the feature specification
   traceability, and visible rejected/changed values are required.
 - [x] Zakat: rates and assumptions remain configurable and estimates are
   non-authoritative.
-- [x] Data integrity: imports are validated and previewed; duplicates require
-  confirmation; source context is retained when useful.
+- [x] Data integrity: the private SQL seed is rerunnable with stable duplicate
+  keys, explicit account/owner mapping, source context, and visible
+  reconciliation differences.
 - [x] Runtime compatibility: PHP/MySQL/Laragon/Hostinger are retained, with
   exact versions and plan capabilities as validation gates.
-- [x] Testing: financial, validation, authorization, import, and security tests
-  are required.
+- [x] Testing: financial, validation, authorization, synthetic seed/cutover,
+  and security tests are required.
 - [x] Release: GitHub-based deployment, secret separation, checks, observability,
   and rollback/recovery are required.
 - [x] Scope: one-person household finances only; excluded integrations remain
@@ -86,8 +93,9 @@ historical workbooks as one-time sources; bounded by the feature specification
   server-side authorization, validation, and no secret exposure.
 - [x] Account safety: multiple bank/digital-wallet accounts use masked
   identifiers and never store passwords, PINs, or full payment credentials.
-- [x] Historical data integrity: the one-time workbook bootstrap previews,
-  reconciles, detects duplicates, and saves only explicitly approved rows.
+- [x] Historical data integrity: the external private seed targets canonical
+  schema, is idempotent, reconciles cutover balances, and never creates app
+  importer UI or unreviewed balancing entries.
 - [x] Payslip privacy: extracted fields and line items require review and
   approval; original retention is optional and third-party processing requires
   an explicit privacy/provider decision.
@@ -118,7 +126,6 @@ src/
 ├── domain/
 │   ├── finance/
 │   ├── consumption/
-│   ├── imports/
 │   ├── payslips/
 │   ├── rentals/
 │   ├── reports/
@@ -130,7 +137,6 @@ src/
 │   │   ├── profile/
 │   │   ├── accounts/
 │   │   ├── consumption/
-│   │   ├── imports/
 │   │   ├── payslips/
 │   │   └── rentals/
 ├── persistence/
@@ -156,9 +162,21 @@ release and keeps financial rules testable without selecting a framework.
 Inspect and reuse existing CSS/JavaScript assets and conventions where
 practical; the current repository snapshot contains no such assets or manifest,
 so any new approach remains a documented planning choice. Separate domain areas
-will own historical imports, payslip review, consumption, and rental records
-while linking each monetary movement to one canonical income/expense/
-transaction record for reporting.
+will own payslip review, consumption, and rental records while linking each
+monetary movement to one canonical income/expense/transaction record for
+reporting. The external seed writes directly to the canonical schema and
+retains stable source keys and payload hashes on seedable records; no app
+upload/parser/mapping/approval interface or importer permission is created.
+One shared account-balance calculation accepts a confirmed balance anchor and
+date range. Historical snapshot intervals are reconciled from the prior
+confirmed snapshot through the target snapshot's end-of-day using posted,
+mapped transactions. If no prior confirmed balance exists, that interval is
+reported as underdetermined, not balanced with a fabricated amount. The final
+confirmed end-of-day cutover snapshot sets `Account.opening_balance` and
+`Account.opening_date`; only posted transactions dated strictly after that date
+change the live post-cutover balance. Synthetic-only local checks prove
+idempotency and reconciliation; the real seed and reconciliation report remain
+outside Git, fixtures, CI logs, and web-accessible paths.
 
 ## Complexity Tracking
 
@@ -175,9 +193,17 @@ decisions:
 - Bank/wallet masking format and identifier validation: unresolved.
 - Formal accessibility standard and browser/viewport matrix: unresolved.
 - Logo source, brand colors, and export formats: unresolved.
-- Historical workbook filenames, sheets, headers, date conventions, formulas,
-  and reconciliation rules: source workbooks were not present in the repository
-  snapshot and must be inspected before mapping is finalized.
+- Historical workbook filenames, sheets, date conventions, formulas, and
+  record mappings: these are inputs to the external private preparation step,
+  not app implementation dependencies. The checked-out source data is not
+  present and must not be added to the repository.
+- Explicit cutoff date, per-account confirmed reference balances, prior
+  confirmed snapshots for historical reconciliation, and source coverage remain
+  inputs to private preparation; missing anchors and unexplained differences
+  remain unresolved and do not authorize fabricated opening adjustments.
+- Local PHP and MySQL runtimes are not present in the current checkout
+  environment; MySQL-specific verification remains blocked until a local
+  MySQL/MariaDB runtime is made available.
 - Payslip extraction/OCR engine, supported formats/size, confidence thresholds,
   provider, privacy decision, and original retention policy: unresolved; no
   third-party transmission is permitted until an explicit decision is recorded.
