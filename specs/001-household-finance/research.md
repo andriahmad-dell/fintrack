@@ -2,20 +2,35 @@
 
 ## Environment Verification Status
 
-The local executable probe found no `php`, `mysql`, `mysqld`, or `composer`
-command and no local MySQL/MariaDB Windows service. Docker Desktop's executable
-is present, but its daemon was unavailable in the earlier environment check.
-No production database was accessed. The Hostinger PHP/MySQL versions,
-extensions, resource limits, and plan capabilities remain unverified; dependent
-runtime and package choices remain blocked rather than assumed. The SQL
-foundation migration may be authored with conservative MySQL syntax, but it
-cannot be runtime-validated in this checkout.
+The verified local PHP CLI is 8.3.36 at
+`C:\laragon\bin\php\php-8.3.36-Win32-vs16-x64\php.exe`; it loads
+`C:\laragon\bin\php\php-8.3.36-Win32-vs16-x64\php.ini`, with `PDO` and
+`pdo_mysql` enabled. The verified MySQL client is 8.4.3 at
+`C:\laragon\bin\mysql\mysql-8.4.3-winx64\bin\mysql.exe`. The local MySQL server
+version and connectivity were confirmed by the user-provided output of a
+read-only CLI query: `DATABASE()` returned `fintrackdev` and `VERSION()` returned
+`8.4.3`. This verifies the local connection only; it does not validate schema
+migrations, synthetic seed idempotency, cutover reconciliation, or production
+compatibility. Composer is not available on PATH.
+
+Per user-provided setup details, Laragon Apache remains on port 80 serving
+`C:\laragon\www`, where JEDA already runs. FinTrack remains in `C:\fintrack`;
+do not change Apache's shared settings, JEDA, or its database. For isolated
+local web development, use PHP's built-in server bound only to loopback on a
+non-80 port. Do not copy or expose FinTrack under the shared web root. No
+production database was accessed.
+
+Hostinger PHP/MySQL versions, extensions, resource limits, and plan capabilities
+remain unverified. Hostinger-specific dependencies and deployment choices stay
+blocked rather than assumed. Local facts do not establish production
+compatibility.
 
 ## Decision: PHP/MySQL web application without an assumed framework
 
-**Rationale**: The constitution requires PHP and MySQL, but exact PHP/MySQL
-versions and extensions are not verified. A minimal PHP implementation avoids
-choosing a framework or dependency that may exceed the verified Hostinger
+**Rationale**: The constitution requires PHP and MySQL. Local PHP 8.3.36,
+`pdo_mysql`, and a MySQL 8.4.3 test-schema connection are verified, but the
+Hostinger runtime remains unverified. A minimal PHP implementation avoids
+choosing a framework or dependency that may exceed the target hosting
 constraints.
 
 **Alternatives considered**:
@@ -24,6 +39,20 @@ constraints.
 - JavaScript-based application: rejected because the constitution requires PHP.
 - Direct database access from presentation code: rejected because financial
   rules and authorization must be independently testable.
+
+## Decision: Keep local web serving isolated from JEDA
+
+**Rationale**: Laragon Apache already serves JEDA from `C:\laragon\www` on port
+80. FinTrack stays at `C:\fintrack`; local development uses the PHP built-in
+server on loopback and an available non-80 port, without changing shared
+Apache settings, copying source into the shared web root, or touching JEDA's
+database.
+
+**Alternatives considered**:
+- Change the shared Apache document root or virtual-host configuration:
+  rejected because it could affect JEDA and violates the user's constraint.
+- Copy or link FinTrack into `C:\laragon\www`: rejected because it duplicates
+  or exposes the project under a shared web root.
 
 ## Decision: Separate domain, HTTP, and persistence responsibilities
 
@@ -152,14 +181,32 @@ compatible units; refundable deposits are not rental income.
 - Automatically convert incompatible usage units: rejected until explicit
   conversion rules are approved.
 
+## Accepted V1 Decisions (2026-12-18)
+
+- Tenant records contain only an optional non-identifying alias; contact
+  details and free-text tenant notes are excluded. The user may clear or
+  anonymize the alias at any time while non-identifying lease and financial
+  history remains; no automatic retention period is set.
+- Vacancy periods use inclusive start and supplied end dates; an omitted end
+  date means the period is ongoing. Reject an end date before the start and
+  overlap with an active lease.
+- Profile photos accept JPEG, PNG, or WebP up to 5 MiB.
+- Password changes require current-password re-authentication, matching
+  confirmation, at least 12 characters with no composition rules, and
+  invalidate all sessions including the current session.
+- Bank and digital-wallet records accept only a non-identifying label or
+  masked suffix. Never request or store the full identifier, banking password,
+  PIN, or full payment credential.
+- Goal progress is a dated, owner-scoped entry with an IDR amount and optional
+  same-owner reference to an existing transaction; the reference creates no
+  additional cash movement.
+
 ## Open Decisions Before Implementation
 
 - Approved CSS/JavaScript approach, if the repository remains without an
   existing stack.
-- Profile-photo formats and maximum file size.
-- Password policy and whether password change revokes other sessions.
-- Masking format and validation rule for bank/wallet identifiers.
-- Formal accessibility standard and representative browser/viewport matrix.
+- Formal accessibility standard; representative responsive test sizes are
+  fixed at 375x812 and 1366x768 CSS pixels.
 - Logo source, brand colors, and required export formats.
 - Private source workbook layouts, mapping decisions, and confirmed cutoff
   balances must be resolved outside the repository before the real seed is
@@ -167,7 +214,6 @@ compatible units; refundable deposits are not rental income.
 - Payslip PDF/image formats and size limits, extraction/OCR engine, confidence
   thresholds, provider and privacy decision, and original retention duration.
 - Supported unit catalog and any approved conversions for consumption analytics.
-- Tenant personal/contact fields and retention/deletion policy.
 - Whether rental inventory may grow beyond one house and one apartment.
 
 These choices are intentionally unresolved and must be decided or documented
@@ -178,11 +224,14 @@ as constraints before implementation; they must not be guessed.
 The following facts are intentionally unresolved until the project owner
 verifies them:
 
-- Exact PHP version available in Laragon and on Hostinger.
-- Exact MySQL engine/version and required extensions.
+- Exact PHP version on Hostinger; local PHP CLI version is verified as 8.3.36.
+- Hostinger MySQL version and required extensions; local 8.4.3 server
+  connectivity is confirmed by a read-only query.
 - Hostinger plan resource limits and supported deployment mechanism.
 - Compatible test runner version.
 - Production deployment and rollback capabilities.
 
-These gates must be documented in the plan or setup guide before dependencies
-are selected. The absence of these facts is not permission to guess.
+The synthetic migration/seed/cutover validation task remains required despite
+the successful read-only connection probe. Hostinger-specific facts must be
+verified before deployment choices rely on them. The absence of these facts is
+not permission to guess.

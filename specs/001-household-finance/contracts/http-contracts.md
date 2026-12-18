@@ -28,8 +28,9 @@ authentication and server-side ownership authorization.
 - `POST /transactions` creates income, expense, transfer, or card payment.
 
 Bank and digital-wallet account requests accept only a provider/name and a
-safe masked identifier. Requests containing a full identifier, banking
-password, PIN, or full payment credential are rejected.
+non-identifying label or masked suffix. The full identifier is never requested
+or stored. Requests containing a full identifier, banking password, PIN, or
+full payment credential are rejected.
 
 ## Historical Seed Boundary and Payslip Review
 
@@ -77,6 +78,12 @@ failure or cancellation creates no salary records.
   comparisons, and unit-compatible usage comparisons.
 - `POST /rentals/properties` creates a house or apartment record.
 - `POST /rentals/{property_id}/leases` creates or updates a tenant lease.
+- `POST /rentals/{property_id}/vacancies` records an inclusive vacancy
+  interval; an omitted end date means the vacancy is ongoing. Invalid date
+  order or overlap with an active lease is rejected.
+- `DELETE /rentals/tenants/{tenant_id}/alias` clears the optional
+  non-identifying alias on the owner's request, at any time, while preserving
+  non-identifying lease and financial history.
 - `POST /rentals/{property_id}/charges` records rent due and paid amounts,
   dates, and any linked income/transaction.
 - `POST /rentals/{property_id}/deposits` records a refundable deposit and its
@@ -90,6 +97,8 @@ All consumption and rental operations require authentication and owner-scoped
 authorization. A link to an underlying cash movement prevents the same amount
 from being counted again in dashboard, consumption, rental, or general reports.
 Deposits are not income, and due amounts are not treated as received cash.
+Tenant records contain only an optional non-identifying alias; contact details
+and free-text tenant notes are not accepted or stored.
 
 ## Profile
 
@@ -99,7 +108,11 @@ Deposits are not income, and due amounts are not treated as received cash.
 - `DELETE /profile/photo` removes the active profile photo.
 - `POST /profile/password` re-authenticates and changes the password.
 
-Photo requests reject malformed, unsafe, or unsupported files. Password
+Photo requests accept only JPEG, PNG, or WebP files up to 5 MiB and reject
+malformed, unsafe, or unsupported files. Password changes require
+current-password re-authentication, a matching confirmation, and a new
+password of at least 12 characters with no composition rules. A successful
+change invalidates all sessions, including the current session. Password
 responses never include password values or secrets.
 
 ## Reports and Goals
@@ -107,7 +120,10 @@ responses never include password values or secrets.
 - `GET /reports?period=...&basis=...` returns totals and drill-down links.
 - `GET /reports/{id}/records` returns underlying saved records.
 - `POST /goals` creates a goal.
-- `POST /goals/{id}/contributions` records progress.
+- `POST /goals/{id}/progress-entries` records a dated owner-scoped progress
+  entry with an IDR amount and optional same-owner link to an existing
+  transaction. The link does not create, change, or double-count a cash
+  movement.
 - `POST /goals/{id}/archive` archives without deleting history.
 
 ## Zakat and Contributions

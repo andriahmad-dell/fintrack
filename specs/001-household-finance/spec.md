@@ -22,6 +22,30 @@
 - Q: What application form should the first release use? → A: Assume a
   responsive web application, not native iOS or Android.
 
+### Session 2026-12-18
+
+- Q: For v1, should tenants be represented only by an optional non-identifying
+  alias, with no contact details or free-text notes, and when/how should that
+  alias be removed or anonymized? → A: Store only an optional alias. On user
+  request, clear/anonymize it while retaining non-identifying lease and
+  financial history; set no automatic retention period.
+- Q: How should v1 record vacancy-period dates and handle a vacancy that
+  overlaps an active lease? → A: Start and supplied end dates are inclusive;
+  end date may be empty for an ongoing vacancy; reject a period that overlaps
+  an active lease.
+- Q: Which v1 profile-photo upload limits and bank/wallet identifier format
+  should FinTrack enforce? → A: Accept JPEG, PNG, or WebP up to 5 MiB; collect
+  only a non-identifying label or masked suffix, never a full identifier.
+- Q: What password rules and session invalidation behavior should v1 use after
+  a password change? → A: Require at least 12 characters with no composition
+  rules, current-password re-authentication, and matching confirmation; then
+  invalidate all sessions, including the current session.
+- Q: Should goal progress be stored as dated, owner-scoped entries linked to a
+  goal, with an optional link to an existing transaction but no new cash
+  movement? → A: Yes; store a dated owner-scoped entry with an IDR amount and
+  optional same-owner transaction reference, without creating or changing a
+  cash movement.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Create a Monthly Household Budget (Priority: P1)
@@ -228,9 +252,10 @@ remaining amount, and archive behavior.
 
 1. **Given** the user creates a goal, **When** the user enters a target amount,
    target date, and name, **Then** the application saves the goal.
-2. **Given** a goal exists, **When** the user records contributions, **Then**
-   the application shows progress and remaining amount without changing the
-   target.
+2. **Given** a goal exists, **When** the user records a dated progress entry
+   with an IDR amount and an optional link to an existing ledger transaction,
+   **Then** the application updates progress and remaining amount without
+   changing the target or creating another cash movement.
 3. **Given** a goal is no longer active, **When** the user archives it, **Then**
    its history remains available and it is excluded from active goal views.
 
@@ -350,16 +375,19 @@ with valid and invalid inputs, and verify authorization and secure file handling
 **Acceptance Scenarios**:
 
 1. **Given** the authenticated user opens profile settings, **When** the user
-   selects a valid photo, **Then** the application validates, stores, and
-   displays the photo without exposing it in a public URL or routine log.
+   selects a JPEG, PNG, or WebP photo no larger than 5 MiB, **Then** the
+   application validates, stores, and displays it without exposing it in a
+   public URL or routine log.
 2. **Given** the user selects an invalid or unsafe photo, **When** upload is
    attempted, **Then** the application rejects it with an understandable error
    and leaves the current photo unchanged.
 3. **Given** the user removes a profile photo, **When** the removal is
    confirmed, **Then** the active photo is removed and a safe fallback is shown.
 4. **Given** the user changes a password, **When** the current password and
-   matching new-password confirmation are valid, **Then** the application
-   updates the password and does not expose password values in errors or logs.
+   matching confirmation for a new password of at least 12 characters are
+   valid, **Then** the application updates the password, invalidates all
+   sessions including the current one, and does not expose password values in
+   errors or logs. No additional composition rules apply.
 5. **Given** the user enters an incorrect current password or mismatched
    confirmation, **When** change-password is submitted, **Then** the application
    rejects the request and preserves the existing password.
@@ -472,8 +500,11 @@ combined net cash flow without duplicate income or expense counting.
 3. **Given** rent becomes due or is paid late or partially, **When** the user
    records its due and payment details, **Then** due, paid, outstanding, and
    payment-period values remain separately visible.
-4. **Given** a property is vacant, **When** the user records vacancy dates,
-   **Then** no rent is represented as received for the vacant period.
+4. **Given** a property is vacant, **When** the user records an inclusive
+   vacancy start date and optional inclusive end date, **Then** the application
+   preserves the vacancy period, permits an open period, rejects an end date
+   before the start date or overlap with an active lease, and does not represent
+   rent as received for the vacant period.
 5. **Given** a tenant pays a refundable deposit, **When** it is recorded,
    **Then** it remains distinct from rental income and is not included in net
    rental income.
@@ -486,6 +517,9 @@ combined net cash flow without duplicate income or expense counting.
 8. **Given** a different user attempts to access tenants, leases, deposits, or
    rental records, **When** the request is made, **Then** server authorization
    denies it.
+9. **Given** the user removes a tenant alias, **When** the removal is saved,
+   **Then** the alias is cleared while non-identifying lease and financial
+   history remains available, with no automatic retention period.
 
 ### Edge Cases
 
@@ -508,7 +542,9 @@ combined net cash flow without duplicate income or expense counting.
 - A profile photo is malformed, not an image, too large, or has unsafe
   metadata; it is rejected without changing the current photo.
 - A password change has a missing current password, mismatched confirmation,
-  or invalid new password; it is rejected without exposing password values.
+  or a new password shorter than 12 characters; it is rejected without
+  exposing password values. After a successful change, all sessions are
+  invalidated.
 - A bank account or wallet identifier is incomplete, full-length, or malformed;
   it is rejected or masked before storage.
 - A user attempts to submit a banking password, PIN, or full payment credential;
@@ -542,6 +578,14 @@ combined net cash flow without duplicate income or expense counting.
 - A rental period crosses a month, rent is partial or late, a deposit is
   refunded, the property is vacant, or a cost is shared; periods and cash
   movements remain distinguishable and are not double counted.
+- A vacancy has no end date, an end date precedes its start date, or its
+  inclusive period overlaps an active lease; open periods remain visible,
+  invalid periods are rejected, and an overlap never silently changes a lease.
+- A user removes or anonymizes a tenant alias; the alias is cleared while
+  non-identifying lease and financial history remains, without retaining
+  contact details or free-text tenant notes.
+- A goal progress entry is recorded with or without a transaction link; its
+  progress is shown once and it never creates or changes an account movement.
 
 ## Requirements *(mandatory)*
 
@@ -568,9 +612,11 @@ combined net cash flow without duplicate income or expense counting.
   tax, other deductions, and take-home pay.
 - **FR-009**: The system MUST preserve a link between salary summaries and
   component records and flag mismatches without changing either value.
-- **FR-010**: The system MUST allow a stored payslip image/PDF to be optional.
+- **FR-010**: The system MUST allow original payslip image/PDF retention to be
+  optional; see FR-057 for retention and deletion behavior.
 - **FR-011**: The system MUST support manually entered salary records and
-  review-first payslip PDF/image salary drafts.
+  review-first payslip PDF/image salary drafts; see FR-054–FR-058 for extraction,
+  approval, retention, and provider-privacy requirements.
 - **FR-012**: The system MUST allow user-defined income sources and preserve
   fiscal-year or quarter metadata when supplied.
 - **FR-013**: The system MUST allow accounts to be defined and opening/current
@@ -603,7 +649,10 @@ combined net cash flow without duplicate income or expense counting.
 - **FR-029**: The system MUST show estimated, paid, and remaining amounts
   distinctly.
 - **FR-030**: The system MUST allow goals with target amount, target date,
-  contributions, progress, editing, and archiving.
+  dated progress entries, editing, and archiving. Each progress entry MUST be
+  owner-scoped, belong to one goal, record an IDR amount, and optionally link
+  to an existing ledger transaction; it MUST NOT create or change a cash
+  movement.
 - **FR-031**: The system MUST provide monthly, ranged, and annual reports with
   income, actual spending, budget-versus-actual, net cash flow, category
   spending, account snapshots, goals, and estimated-versus-paid contributions.
@@ -633,15 +682,20 @@ combined net cash flow without duplicate income or expense counting.
   a profile photo.
 - **FR-043**: The system MUST validate profile-photo files before storage,
   reject unsafe or malformed files, and prevent private photo data from
-  appearing in public URLs or routine logs.
+  appearing in public URLs or routine logs. Only JPEG, PNG, and WebP files up
+  to 5 MiB are accepted.
 - **FR-044**: The system MUST allow the authenticated user to change a password
   by re-authenticating with the current password and confirming the new
-  password.
+  password. New passwords MUST be at least 12 characters; no additional
+  composition rules apply. A successful change MUST invalidate all sessions,
+  including the current session.
 - **FR-045**: The system MUST allow multiple bank accounts and digital wallets
   to be created, edited, archived, and reviewed without direct bank access.
 - **FR-046**: The system MUST store and display only safe masked account
-  identifiers for bank accounts and digital wallets and MUST NOT store banking
-  passwords, PINs, or full payment credentials.
+  identifiers for bank accounts and digital wallets, accepting only a
+  non-identifying label or masked suffix and never requesting or storing a full
+  identifier. It MUST NOT store banking passwords, PINs, or full payment
+  credentials.
 - **FR-047**: The system MUST authorize every profile, account, and wallet
   read/write on the server and MUST validate all related input.
 - **FR-048**: The system MUST preserve an existing CSS/JavaScript stack and
@@ -704,7 +758,9 @@ combined net cash flow without duplicate income or expense counting.
   units and MUST remain distinct from monetary expense totals.
 - **FR-061**: The system MUST separately manage one house and one apartment as
   rental properties, including tenants, leases, rent due/paid, deposits,
-  vacancy, operating costs, and per-property and combined net cash flow.
+  dated vacancy periods, operating costs, and per-property and combined net
+  cash flow. Vacancy start and supplied end dates are inclusive, the end may
+  be open, and periods overlapping an active lease are rejected.
 - **FR-062**: Rental deposits MUST remain distinct from income, and rental
   amounts linked to general income/expense records MUST NOT be counted twice.
 - **FR-063**: The system MUST authorize every payslip, consumption, and rental
@@ -712,6 +768,15 @@ combined net cash flow without duplicate income or expense counting.
 - **FR-064**: A payment, bill, budget actual, consumption detail, rental rent,
   deposit, or operating cost that describes the same cash movement MUST be
   linked or classified so that dashboards and reports count that movement once.
+- **FR-069**: V1 rental tenant records MUST contain only an optional
+  non-identifying alias; contact details and free-text tenant notes are out of
+  scope. On user request the alias MUST be cleared/anonymized while
+  non-identifying lease and financial history is preserved. No automatic
+  retention period is assumed.
+- **FR-070**: The system MUST record owner-scoped vacancy intervals per
+  property. It MUST reject end dates before start dates and intervals
+  overlapping an active lease; see FR-061 for inclusive dates and open-end
+  behavior.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -749,6 +814,8 @@ combined net cash flow without duplicate income or expense counting.
   underlying financial transaction.
 - **Rental Property**: A house or apartment with occupancy, tenant/lease,
   rent, deposit, and operating-cost history.
+- **Rental Vacancy**: An owner-scoped inclusive date interval for a property's
+  vacancy, with an optional end date and no overlap with an active lease.
 - **Rental Lease**: A property and tenant association with lease dates, rent
   terms, and status.
 - **Rental Charge/Payment**: Rent due and paid amounts with due and payment
@@ -763,6 +830,9 @@ combined net cash flow without duplicate income or expense counting.
   payment with date, amount, category, account/payment method, and notes.
 - **Goal**: A named target with amount, target date, progress entries, status,
   and archive state.
+- **Goal Progress Entry**: An owner-scoped dated IDR progress amount belonging
+  to a goal and optionally referencing an existing transaction without creating
+  another cash movement.
 - **Report Period**: A selected month, range, or annual period with an explicit
   date basis.
 
@@ -782,7 +852,8 @@ combined net cash flow without duplicate income or expense counting.
 - **SC-005**: 100% of generated reports identify the date/period basis and
   provide drill-down to the underlying saved records.
 - **SC-006**: 100% of account transfers and card payoffs are classified without
-  duplicate expense counting in tested scenarios.
+  duplicate expense counting in tested scenarios; linked goal progress entries
+  also create no second cash movement.
 - **SC-007**: 100% of tested authorization scenarios prevent access to another
   user's financial records.
 - **SC-008**: 100% of tested zakat estimates show selected sources, assumptions,
@@ -796,19 +867,25 @@ combined net cash flow without duplicate income or expense counting.
   silently overwritten.
 - **SC-012**: Users can complete a monthly review of income, bills, budgets,
   accounts, goals, and giving in 10 minutes or less in a representative
-  workflow.
+  workflow. The validation records elapsed time and passes only at 10 minutes
+  or less.
 - **SC-013**: In representative phone and desktop viewport tests, at least 95%
   of tested data-entry and review tasks complete without horizontal page
-  scrolling or inaccessible controls.
+  scrolling or inaccessible controls. Use 375x812 CSS pixels for phone and
+  1366x768 CSS pixels for desktop; report pass/total and rate separately for
+  each viewport, counting individual task/control checks rather than one
+  aggregate result per workflow.
 - **SC-014**: 100% of tested interactive pages provide keyboard access,
   keyboard-visible focus, accessible names, logical focus order, and perceivable
   field-associated error feedback that does not rely on color alone.
 - **SC-015**: 100% of tested profile-photo and password-change scenarios reject
   invalid input, preserve authorization, and avoid exposing secrets or private
-  file data in URLs or routine logs.
+  file data in URLs or routine logs. Tests enforce JPEG/PNG/WebP up to 5 MiB,
+  the 12-character minimum with no composition rules, and invalidation of all
+  sessions after a successful password change.
 - **SC-016**: 100% of tested bank-account and digital-wallet records show only
-  masked identifiers and contain no stored banking password, PIN, or full
-  payment credential.
+  a non-identifying label or masked suffix and contain no full identifier,
+  banking password, PIN, or full payment credential.
 - **SC-017**: At least 90% of users can change or remove a profile photo and
   change a password without assistance.
 - **SC-018**: 100% of synthetic seed fixtures reconcile each mapped account's
@@ -829,14 +906,27 @@ combined net cash flow without duplicate income or expense counting.
 - **SC-023**: 100% of tested supported consumption categories can be reported
   by period, and usage comparisons exclude incompatible or missing units.
 - **SC-024**: 100% of rental test cases show due, paid, outstanding, deposit,
-  vacancy, property costs, and net cash flow separately without double
-  counting linked cash movements.
+  inclusive vacancy intervals, property costs, and net cash flow separately
+  without double counting linked cash movements; open, invalid, and
+  active-lease-overlap vacancy cases are tested.
 - **SC-025**: 100% of tests deny cross-user access to seeded records, payslip
-  drafts, consumption records/analytics, and rental data.
+  drafts, consumption records/analytics, and rental data. Seeded-record tests
+  cover application routes, reports, and drill-downs using two synthetic users,
+  an own-record positive control, and denied writes that leave data unchanged.
+  Consumption tests cover cross-user read/write denial, exclude the other
+  owner's data from analytics, and verify an own-record positive control and
+  unchanged data after denied writes. Payslip-draft and rental tests likewise
+  verify cross-user read/write denial, an own-record positive control, and
+  unchanged data after denied writes.
 - **SC-026**: At least 95% of representative phone and desktop workflows for
   dashboard and normal post-cutover entry, payslip review, consumption entry
-  and analytics, and separate house/apartment rental tracking
-  complete without horizontal page scrolling or inaccessible controls.
+  and analytics, and separate house/apartment rental tracking complete without
+  horizontal page scrolling or inaccessible controls. At 375x812 and 1366x768
+  CSS pixels, report pass/total and rate per viewport; require at least 95%.
+  Count individual task/control checks rather than one aggregate result per
+  workflow.
+  Keyboard and assistive-technology assertions remain covered separately by
+  SC-014.
 - **SC-027**: 100% of synthetic cutover tests show each account's explicit
   cutoff, reference balance, computed balance, difference, and unresolved rows;
   history without a prior confirmed balance anchor is reported as
@@ -883,9 +973,8 @@ combined net cash flow without duplicate income or expense counting.
 - No existing CSS/JavaScript stack was found in the repository snapshot;
   preserving an existing stack is preferred, while any new stack choice remains
   a planning decision.
-- Exact profile-photo formats and size limit, password policy and session
-  invalidation behavior, account masking format, and formal accessibility
-  standard are unresolved.
+- A formal accessibility standard remains to be selected; responsive
+  regression viewports are 375x812 CSS pixels and 1366x768 CSS pixels.
 
 ## Confirmed Requirements and Boundaries
 
@@ -941,17 +1030,9 @@ combined net cash flow without duplicate income or expense counting.
   standard mappings, and what confidence threshold should trigger review?
 - Which canonical units should consumption analytics recognize for each
   category, and how should a user define additional compatible units?
-- Which tenant contact details and lease documents are necessary to retain,
-  and what deletion/retention rules should apply to tenant data?
 - Does the rental scope remain exactly one house and one apartment, or should
   the user be able to add more properties later?
 - Which existing CSS/JavaScript stack, if any, should be preserved? The
   repository snapshot contains no CSS or JavaScript manifests or source files.
-- Which profile-photo formats and maximum file size should be accepted?
-- Which password policy and session-invalidation behavior should apply after a
-  password change?
-- Which masking format and validation rule should apply to bank and wallet
-  identifiers?
-- Which formal accessibility standard and browser/viewport matrix should be
-  required for acceptance?
+- Which formal accessibility standard should apply?
 - Which logo source, brand colors, and icon/export formats should be approved?

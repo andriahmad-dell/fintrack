@@ -74,9 +74,10 @@ placed in URLs or routine logs.
 - `opening_balance`, `opening_date`, `status`
 - `seed_account_key`
 - Account types: bank, cash, card, or digital_wallet.
-- Validation: bank and digital-wallet accounts require a safe masked identifier;
-  no full identifier, banking password, PIN, or full payment credential is
-  stored. At cutover, `opening_balance` is the confirmed reference balance and
+- Validation: bank and digital-wallet accounts accept only a non-identifying
+  label or masked suffix; the full identifier is never requested or stored.
+  Banking passwords, PINs, and full payment credentials are never stored. At
+  cutover, `opening_balance` is the confirmed reference balance and
   `opening_date` is its explicit cutoff date. The balance calculation starts at
   this anchor and applies only posted transactions dated strictly after it.
   The external seed maps to an existing account through an explicit
@@ -86,16 +87,18 @@ placed in URLs or routine logs.
 
 - `id`, `owner_id`, `display_name`, `photo_reference`, `photo_status`
 - `password_hash`, `password_updated_at`
-- Validation: password values are stored only as a secure hash; profile-photo
+- Validation: password values are stored only as a secure hash; new passwords
+  have a 12-character minimum and no composition rules. A successful password
+  change requires current-password re-authentication and matching confirmation
+  and invalidates all sessions, including the current session. Profile-photo
   references are private and never exposed as public URLs.
 
 ### ProfilePhoto
 
 - `id`, `owner_id`, `storage_key`, `mime_type`, `size_bytes`, `checksum`
 - `status`
-- Validation: only approved image files are accepted; exact formats and size
-  limit remain a planning decision. Unsafe metadata and executable content
-  are rejected.
+- Validation: only JPEG, PNG, or WebP files up to 5 MiB (5,242,880 bytes) are
+  accepted. Unsafe metadata and executable content are rejected.
 
 ### Transaction
 
@@ -141,11 +144,20 @@ placed in URLs or routine logs.
 - `User.email` is required, at most 254 ASCII characters, and unique without
   case sensitivity. `User.status` is `active` or `disabled`, defaulting to
   `active`.
+- `UserProfile.password_hash` stores only a secure password hash;
+  `password_updated_at` records successful changes. New passwords require at
+  least 12 characters with no composition rules; successful changes invalidate
+  all sessions.
+- `ProfilePhoto.mime_type` is limited to `image/jpeg`, `image/png`, or
+  `image/webp`; `size_bytes` is at most 5,242,880. Photo storage remains
+  private.
 - `Account.name` is required and at most 120 characters; `provider` is
   nullable and at most 120; `account_type` is `bank`, `cash`, `card`, or
   `digital_wallet`; `identifier_masked` is nullable and at most 64; `status` is
   `active` or `archived`, defaulting to `active`. `seed_account_key` is
-  nullable ASCII up to 100 characters and unique per owner.
+  nullable ASCII up to 100 characters and unique per owner. For bank and
+  digital-wallet accounts, `identifier_masked` contains only a
+  non-identifying label or masked suffix, not a full identifier.
 - `MonthlyBudget.status` is `draft`, `active`, or `archived`, defaulting to
   `active`.
   `BudgetLineItem.name` is required and at most 120 characters;
@@ -173,6 +185,14 @@ placed in URLs or routine logs.
   `calculated_balance` and `difference` are nullable signed IDR values;
   `review_status` is required and at most 32 characters, defaulting to
   `unreviewed`. Its seed-key constraints match `Transaction`.
+- `RentalTenant.alias` is nullable and non-identifying; no contact or free-text
+  note fields are stored.
+- `RentalVacancy.start_date` is required; `end_date` is nullable. Both are
+  inclusive calendar dates, and the end cannot precede the start. Reject an
+  interval overlapping an active lease on the same property.
+- `GoalProgressEntry.date` and `amount` are required; `transaction_id` is
+  nullable. `amount` uses exact `DECIMAL(20,0)` IDR storage. The goal,
+  optional transaction, and entry must belong to the same owner.
 
 The nullable `seed_source_key` and `seed_payload_hash` fields on canonical
 seedable records are populated only by the private external SQL seed. Enforce a
@@ -225,9 +245,18 @@ require an explicit scope decision.
 
 ### RentalTenant
 
-- `id`, `owner_id`, `display_name`, `contact_reference`, `notes`
-- Validation: tenant data is limited to fields approved during planning; no
-  sensitive identity documents are required by the current scope.
+- `id`, `owner_id`, `alias`
+- Validation: `alias` is optional and non-identifying. Contact details and
+  free-text tenant notes are out of scope. The user may clear/anonymize the
+  alias at any time while non-identifying lease and financial history remains;
+  no automatic retention period applies.
+
+### RentalVacancy
+
+- `id`, `owner_id`, `property_id`, `start_date`, `end_date`
+- Validation: start and supplied end dates are inclusive; `end_date` may be
+  null for an ongoing vacancy and cannot precede `start_date`. A vacancy period
+  must not overlap an active lease, including either inclusive boundary.
 
 ### RentalLease
 
@@ -278,8 +307,16 @@ require an explicit scope decision.
 ### Goal
 
 - `id`, `owner_id`, `name`, `target_amount`, `target_date`, `status`
-- `contributions`: dated progress entries.
+- `progress_entries`: dated `GoalProgressEntry` records.
 - State transitions: active -> archived; archive preserves history.
+
+### GoalProgressEntry
+
+- `id`, `owner_id`, `goal_id`, `date`, `amount`, `transaction_id`
+- Validation: each entry belongs to a goal with the same owner, records an IDR
+  amount, and may reference an existing transaction owned by the same user.
+  The optional transaction reference is informational and does not create,
+  alter, or count a cash movement a second time.
 
 ### ReportPeriod
 
@@ -297,8 +334,9 @@ require an explicit scope decision.
 ## Relationships
 
 - One owner has many budgets, bills, income records, accounts, transactions,
-  snapshots, payslip reviews, consumption records, rental properties,
-  estimates, contributions, goals, and profile photos.
+  snapshots, payslip reviews, consumption records, rental properties and
+  vacancies, estimates, contributions, goals and goal-progress entries, and
+  profile photos.
 - Every `owner_id` references `User.id`; a user has one profile.
 - A monthly budget has named `BudgetLineItem` records; actual values reference
   their underlying `Transaction` records.
@@ -310,10 +348,14 @@ require an explicit scope decision.
   approval; retained originals remain optional and private.
 - A consumption record and rental charge/deposit/cost may reference a canonical
   cash-movement record; reports count that movement once across all views.
-- A rental property has leases, charges, deposits, and costs; each lease may
-  reference a tenant, and tenant/property ownership must match.
+- A rental property has leases, vacancy periods, charges, deposits, and costs;
+  each lease may reference a tenant, and tenant/property ownership must match.
+- A vacancy period belongs to one owner and property and cannot overlap an
+  active lease on that property.
 - A zakat estimate references selected income records and prior contributions.
-- A goal has many dated contribution entries.
+- A goal has many dated `GoalProgressEntry` records. A progress entry may
+  reference an existing same-owner transaction but never represents a second
+  cash movement.
 - A profile photo belongs to one owner and is never exposed through a public
   URL.
 
@@ -332,7 +374,14 @@ require an explicit scope decision.
 - Profile-photo files and password hashes are private and never placed in
   routine logs or public URLs.
 - Account identifiers are masked before storage and credential fields are
-  rejected.
+  rejected; only a non-identifying label or masked suffix is accepted, never a
+  full identifier.
+- Profile photos are limited to JPEG, PNG, or WebP and 5 MiB; password changes
+  require a current password, matching confirmation, a 12-character minimum,
+  and invalidate all sessions after success.
+- A tenant alias is optional and user-removable; clearing it preserves
+  non-identifying lease and financial history, with no automatic retention
+  period.
 - Historical plans, actuals, salary, and snapshots are saved as the same
   canonical entities used by live entry; plans, forecasts, subtotals, and
   snapshots never become cash expenses or transactions.

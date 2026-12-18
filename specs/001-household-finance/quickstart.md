@@ -2,11 +2,21 @@
 
 ## Preconditions
 
-- PHP and MySQL compatibility has been verified for local Laragon and the
-  Hostinger plan.
+- Local PHP 8.3.36, the `pdo_mysql` extension, and a read-only connection to
+  the MySQL 8.4.3 `fintrackdev` schema are verified. The connection probe does
+  not prove that the T009 migration was applied and does not replace synthetic
+  migration, seed-idempotency, or cutover checks.
+- Hostinger versions and plan capabilities remain unverified; do not deploy or
+  choose Hostinger-specific dependencies until they are confirmed.
+- Keep FinTrack in `C:\fintrack`. Use a loopback-only PHP built-in server on a
+  non-80 port; do not change Laragon's shared Apache settings, JEDA, or its
+  database.
 - Local and production configuration are separate.
-- The test runner is compatible with the verified PHP version.
-- A test user and isolated test database are available.
+- Select a test runner compatible with local PHP 8.3.36 and the verified
+  Hostinger PHP version before relying on it; Composer is not currently
+  available on PATH.
+- Confirm the isolated local FinTrack test database before running synthetic
+  fixtures; do not access or modify JEDA's database.
 - All seed and cutover checks use synthetic data only. Do not load real
   workbooks, real SQL payloads, or real reconciliation reports into Git,
   fixtures, CI logs, or web-accessible paths.
@@ -43,8 +53,10 @@
    - Verify every total exposes its date basis and drill-down records.
    - Verify planned and actual values are distinct.
 
-8. Create a goal and add contributions.
+8. Create a goal and add dated progress entries with IDR amounts.
    - Verify target, progress, remaining amount, and archive behavior.
+   - Link an entry to an existing same-owner transaction and verify the link
+     creates no additional cash movement.
 
 9. Configure and review a zakat estimate.
    - Verify 2.5% salary and 5% rental defaults are configurable.
@@ -56,27 +68,42 @@
     - Verify reports update consistently after correction or deletion.
 
 11. Run authorization checks.
-    - Verify a test user cannot read or change another user's records.
-
+    - Use two synthetic users and verify the intended user's seeded canonical
+      records are readable, but the other user cannot read or modify them
+      through application routes, reports, or drill-downs.
+    - Verify an own-record positive control succeeds and a denied write leaves
+      the other user's data unchanged.
 12. Validate responsive branded layouts.
-    - Verify representative phone and desktop viewport tests have no horizontal
-      page scrolling or inaccessible controls.
+    - At 375x812 and 1366x768 CSS pixels, test the dashboard and normal
+      post-cutover entry, payslip review, consumption entry and analytics, and
+      separate house/apartment rental tracking.
+    - For each viewport, report pass/total and pass rate; meet the 95%
+      responsive-layout thresholds in SC-013 and SC-026, with no horizontal
+      page scrolling or inaccessible controls. Count individual task/control
+      checks rather than one aggregate result per workflow.
+    - Keep SC-014 keyboard and accessibility assertions distinct from the
+      responsive-layout pass rate.
     - Verify touch targets, focus states, labels, and error feedback.
     - Verify the FinTrack logo remains readable and accessible at both sizes.
 
 13. Change and remove a profile photo.
-    - Verify valid files are accepted and invalid/unsafe files are rejected.
+    - Verify JPEG, PNG, and WebP files up to 5 MiB are accepted and invalid,
+      unsupported, oversized, or unsafe files are rejected.
     - Verify the current photo remains unchanged after rejection.
     - Verify removal uses a safe fallback and no private URL is exposed.
 
 14. Change a password.
-    - Verify current-password re-authentication and confirmation are required.
+    - Verify current-password re-authentication and confirmation are required,
+      the minimum length is 12 characters, and no composition rule is imposed.
     - Verify invalid inputs preserve the existing password.
+    - Verify a successful change invalidates every session, including the
+      current session.
     - Verify password values never appear in errors or logs.
 
 15. Manage multiple bank accounts and digital wallets.
     - Verify multiple account records can be created and reviewed.
-    - Verify only masked identifiers are shown and stored.
+    - Verify only a non-identifying label or masked suffix is accepted and
+      stored; the full identifier is never requested or stored.
     - Verify passwords, PINs, and full payment credentials are rejected.
 
 16. Validate SQL seed idempotency and account cutover with synthetic fixtures
@@ -102,6 +129,9 @@
     - Verify no extracted salary is saved before explicit review and approval.
     - Verify original-document retention is optional and no third-party
       transmission occurs without an explicit provider/privacy decision.
+    - Verify a second synthetic user cannot read or change another user's
+      payslip draft, an own-record positive control succeeds, and denied writes
+      leave the draft unchanged.
 
 18. Review consumption analytics.
     - Verify electricity, water, phone/mobile, internet, household costs, and
@@ -109,6 +139,9 @@
     - Verify usage quantities are optional, units are shown, and only compatible
       units are compared.
     - Verify a consumption record linked to a bill/transaction is counted once.
+    - Verify the other synthetic user's records are denied for reads and writes
+      and excluded from analytics; an own-record positive control succeeds and
+      denied writes leave data unchanged.
 
 19. Manage the house and apartment rentals.
     - Verify tenants/leases, due/paid/outstanding rent, deposits, vacancy, and
@@ -116,27 +149,43 @@
     - Verify refundable deposits are not rental income and net cash flow uses
       actual received rent less unique linked costs.
     - Verify rental records and linked general income/expenses are not counted
-      twice and cross-user access is denied.
+      twice; cross-user reads/writes are denied, own-record access succeeds,
+      and denied writes leave data unchanged.
+    - Verify vacancy periods have inclusive dates, permit an open end, reject
+      an end before the start and overlap with an active lease, and remain
+      separate from rent-received records.
+    - Verify tenant records contain only an optional non-identifying alias;
+      clearing it preserves non-identifying lease and financial history.
 
 ## Required Checks
 
 - Unit tests for exact monetary arithmetic and rounding.
-- Integration tests for budgets, bills, income, snapshots, reports, and goals.
+- Integration tests for budgets, bills, income, snapshots, reports, and goals;
+  record elapsed time for a representative monthly review of income, bills,
+  budgets, accounts, goals, and giving and pass only at 10 minutes or less.
 - Synthetic seed-to-dashboard and seed/cutover checks; no application import
   endpoints or importer tests exist.
-- Authorization tests for every sensitive read and state-changing request.
-- Responsive layout, keyboard-accessibility, touch-target, and profile-flow
-  tests at representative phone and desktop viewports.
-- Secure file tests for profile-photo type, size, metadata, storage, and removal.
+- Authorization tests for every sensitive read and state-changing request,
+  including two-user seeded-record route/report/drill-down checks, own-record
+  positive controls, and denied writes that leave data unchanged.
+- Responsive layout tests at 375x812 and 1366x768 CSS pixels for all four
+  named workflows, with pass/total and pass rate reported per viewport against
+  the 95% SC-013/SC-026 thresholds. Keep keyboard/accessibility assertions
+  separate under SC-014.
+- Secure file tests for JPEG/PNG/WebP profile-photo type, 5 MiB size limit,
+  metadata, storage, and removal.
 - Synthetic local-MySQL seed tests for idempotent reruns, per-account cutover
   reconciliation, initial dashboard calculations, owner isolation, and the
   first post-cutover transaction.
 - Payslip tests for changing layouts, line items, confidence/unknown fields,
-  correction/approval, optional retention, and third-party privacy boundaries.
+  correction/approval, optional retention, third-party privacy boundaries, and
+  cross-user draft denial.
 - Consumption tests for categories, optional usage, compatible-unit comparison,
-  and expense single-counting.
+  expense single-counting, cross-user read/write denial, analytics exclusion,
+  own-record positive control, and unchanged data after denied writes.
 - Rental tests for leases, rent lifecycle, deposits, vacancy, costs, net cash
-  flow, authorization, and single-count linked movements.
+  flow, inclusive/open vacancy dates and overlap rejection, alias removal,
+  authorization, and single-count linked movements.
 - Responsive phone/desktop and accessibility tests for dashboard and normal
   post-cutover entry, payslip review, consumption entry and analytics, and
   separate house/apartment rental tracking.

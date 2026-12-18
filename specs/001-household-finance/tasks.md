@@ -26,12 +26,15 @@ implementation and testing.
   `specs/001-household-finance/research.md`
 - [X] T002 Create the planned project structure in `src/`, `public/`, and
   `tests/` per `specs/001-household-finance/plan.md`
-- [ ] T003 Initialize PHP project metadata and compatible test dependencies in
-  `composer.json`
+- [ ] T003 Select a test runner for local PHP 8.3.36 and initialize PHP project
+  metadata in `composer.json`; verify Hostinger compatibility before relying on
+  the dependency in production and record unresolved compatibility in
+  `specs/001-household-finance/research.md`
 - [ ] T004 Add local, test, and production environment templates in
   `.env.example`, `.env.testing.example`, and `.env.production.example`
-- [ ] T005 [P] Configure PHP linting and formatting in `composer.json`
-- [ ] T006 [P] Configure test runner and coverage settings in `phpunit.xml`
+- [ ] T005 Configure PHP linting and formatting in `composer.json` after T003
+- [ ] T006 Configure test runner and coverage settings in `phpunit.xml` after
+  T003
 - [ ] T007 [P] Add shared application bootstrap in `src/config/bootstrap.php`
 - [ ] T008 [P] Add database configuration loader in `src/config/database.php`
 
@@ -146,10 +149,11 @@ and verify the planned amount remains unchanged.
 - [ ] T031 [P] [US1] Integration-test budget creation and prior-month retention
   in `tests/integration/BudgetWorkflowTest.php`
 - [ ] T032 [US1] Implement `MonthlyBudget` constraints from data-model.md:
-  `MonthlyBudget.owner_id`, `MonthlyBudget.year_month`,
+  `MonthlyBudget.id`, `MonthlyBudget.owner_id`, `MonthlyBudget.year_month`,
   `MonthlyBudget.status`,
-  `MonthlyBudget.line_items`, and
-  `MonthlyBudget.actual_values`, plus `BudgetLineItem.owner_id`,
+  `MonthlyBudget.line_items`, `MonthlyBudget.actual_values`,
+  `BudgetLineItem.id`, and
+  `BudgetLineItem.owner_id`,
   `BudgetLineItem.name`,
   `BudgetLineItem.category`, `BudgetLineItem.planned_amount`,
   `BudgetLineItem.seed_source_key`, and
@@ -187,7 +191,7 @@ later month, and verify due/payment period separation.
   transaction single-count behavior in
   `tests/integration/BillWorkflowTest.php`
 - [ ] T040 [US2] Implement `Bill` constraints from data-model.md:
-  `Bill.owner_id`, `Bill.name`, `Bill.category`, `Bill.status`,
+  `Bill.id`, `Bill.owner_id`, `Bill.name`, `Bill.category`, `Bill.status`,
   `Bill.recurrence`,
   `Bill.due_date`, `Bill.paid_date`,
   `Bill.actual_amount`, `Bill.payment_account_id`, `Bill.payment_method`,
@@ -221,7 +225,7 @@ the link and mismatch review.
 - [ ] T047 [P] [US3] Integration-test variable salary and mismatch review in
   `tests/integration/SalaryWorkflowTest.php`
 - [ ] T048 [US3] Implement `IncomeRecord` constraints from data-model.md:
-  `IncomeRecord.owner_id`, `IncomeRecord.income_type`,
+  `IncomeRecord.id`, `IncomeRecord.owner_id`, `IncomeRecord.income_type`,
   `IncomeRecord.source_id`,
   `IncomeRecord.amount`, `IncomeRecord.earning_period`,
   `IncomeRecord.received_date`, `IncomeRecord.source_name`,
@@ -230,7 +234,8 @@ the link and mismatch review.
   `IncomeRecord.seed_source_key`, and `IncomeRecord.seed_payload_hash` in
   `src/domain/finance/IncomeRecord.php`
 - [ ] T049 [US3] Implement `SalaryComponent` constraints from data-model.md:
-  `SalaryComponent.owner_id`, `SalaryComponent.component_type`,
+  `SalaryComponent.id`, `SalaryComponent.owner_id`,
+  `SalaryComponent.component_type`,
   `SalaryComponent.amount`,
   `SalaryComponent.income_record_id`, `SalaryComponent.notes`,
   `SalaryComponent.seed_source_key`, and
@@ -267,7 +272,8 @@ and received date in reports.
   data-model.md: `IncomeRecord.source_id`, `IncomeRecord.source_name`,
   `IncomeRecord.earning_period`, and `IncomeRecord.received_date` in
   `src/domain/finance/OtherIncomeService.php`
-- [ ] T058 [US4] Implement `IncomeSource.owner_id`, `IncomeSource.name`, and
+- [ ] T058 [US4] Implement `IncomeSource.id`, `IncomeSource.owner_id`,
+  `IncomeSource.name`, and
   `IncomeSource.status` constraints from `data-model.md` and user-defined
   source management in
   `src/domain/finance/IncomeSourceService.php`
@@ -296,17 +302,20 @@ reconciliation, masked identifiers, and classification.
   in `tests/contract/AccountContractTest.php`
 - [ ] T064 [P] [US5] Integration-test transfer and card-payment double-count
   prevention in `tests/integration/AccountWorkflowTest.php`
-- [ ] T065 [P] [US5] Add secure identifier and credential-rejection tests in
+- [ ] T065 [P] [US5] Test that bank/wallet requests accept only a
+  non-identifying label or masked suffix, reject full identifiers and
+  credentials, and leave prohibited values unstored in
   `tests/security/AccountSecurityTest.php`
-- [ ] T066 [US5] Implement `Account` constraints from data-model.md:
-  `Account.owner_id`, `Account.name`, `Account.account_type`,
+- [ ] T066 [US5] Implement `Account` constraints from
+  `specs/001-household-finance/data-model.md`:
+  `Account.id`, `Account.owner_id`, `Account.name`, `Account.account_type`,
   `Account.provider`,
-  `Account.identifier_masked`,
+  `Account.identifier_masked` (non-identifying label or masked suffix only),
   `Account.opening_balance`, `Account.opening_date`, `Account.status`, and
   `Account.seed_account_key` in
   `src/domain/finance/Account.php`
 - [ ] T067 [US5] Implement `Transaction` constraints from data-model.md:
-  `Transaction.owner_id`, `Transaction.transaction_type`,
+  `Transaction.id`, `Transaction.owner_id`, `Transaction.transaction_type`,
   `Transaction.status`, `Transaction.account_id`,
   `Transaction.counter_account_id`, `Transaction.amount`, `Transaction.date`,
   `Transaction.category`, `Transaction.budget_line_item_id`,
@@ -314,7 +323,8 @@ reconciliation, masked identifiers, and classification.
   `Transaction.seed_source_key`, and `Transaction.seed_payload_hash` in
   `src/domain/finance/Transaction.php`
 - [ ] T068 [US5] Implement `BalanceSnapshot` constraints from data-model.md:
-  `BalanceSnapshot.owner_id`, `BalanceSnapshot.account_id`,
+  `BalanceSnapshot.id`, `BalanceSnapshot.owner_id`,
+  `BalanceSnapshot.account_id`,
   `BalanceSnapshot.snapshot_date`,
   `BalanceSnapshot.reported_balance`, `BalanceSnapshot.calculated_balance`,
   `BalanceSnapshot.difference`, `BalanceSnapshot.review_status`,
@@ -323,10 +333,13 @@ reconciliation, masked identifiers, and classification.
   `src/domain/finance/BalanceSnapshot.php`
 - [ ] T069 [US5] Implement account reconciliation and classification service in
   `src/domain/finance/AccountService.php`
-- [ ] T070 [US5] Implement account controller routes in
+- [ ] T070 [US5] Implement owner-scoped account routes that accept only a
+  non-identifying label or masked suffix, reject full identifiers and
+  credentials, and provide snapshot/transaction actions in
   `src/http/controllers/AccountController.php`
 - [ ] T071 [US5] Add responsive account, wallet, snapshot, and reconciliation
-  views in `src/http/views/accounts.php`
+  views that never request or display a full identifier in
+  `src/http/views/accounts.php`
 
 **Checkpoint**: User Story 5 is independently functional and testable.
 
@@ -349,7 +362,7 @@ exposes a period basis and underlying records.
 - [ ] T075 [P] [US6] Integration-test monthly, ranged, and annual report
   consistency in `tests/integration/ReportWorkflowTest.php`
 - [ ] T076 [US6] Implement `ReportPeriod` constraints from data-model.md:
-  `ReportPeriod.owner_id`, `ReportPeriod.period_type`,
+  `ReportPeriod.id`, `ReportPeriod.owner_id`, `ReportPeriod.period_type`,
   `ReportPeriod.start_date`,
   `ReportPeriod.end_date`, and `ReportPeriod.date_basis` in
   `src/domain/reports/ReportPeriod.php` and
@@ -386,16 +399,18 @@ approved salary records persist and retention/privacy choices are respected.
 - [ ] T083 [P] [US12] Unit-test extraction provenance, variable layouts,
   line-item mapping, low-confidence, and unknown-field behavior in
   `tests/unit/payslips/PayslipExtractionTest.php`
-- [ ] T084 [P] [US12] Security-test authorization, private temporary storage,
-  optional retention, and no external transmission without an explicit
-  provider decision in `tests/security/PayslipPrivacyTest.php`
+- [ ] T084 [P] [US12] Security-test payslip-draft cross-user read/write denial,
+  an own-record positive control, unchanged data after denied writes,
+  authorization, private temporary storage, optional retention, and no
+  external transmission without an explicit provider decision in
+  `tests/security/PayslipPrivacyTest.php`
 - [ ] T085 [P] [US12] Contract-test upload, review/correction, approval, and
   original deletion in `tests/contract/PayslipReviewContractTest.php`
 - [ ] T086 [P] [US12] Integration-test manual salary compatibility, no-save
   before approval, corrected component persistence, and cleanup in
   `tests/integration/PayslipReviewWorkflowTest.php`
 - [ ] T087 [US12] Implement `PayslipReview` using `data-model.md` fields
-  `PayslipReview.owner_id`, `PayslipReview.file_name`,
+  `PayslipReview.id`, `PayslipReview.owner_id`, `PayslipReview.file_name`,
   `PayslipReview.file_hash`,
   `PayslipReview.source_retention_choice`, `PayslipReview.extraction_status`,
   `PayslipReview.extracted_fields`, `PayslipReview.line_items`,
@@ -434,42 +449,50 @@ history, rent due/paid, deposits, vacancy, operating costs, and net cash flow.
 deposits, and operating costs, then verify per-property and combined cash flow,
 authorization, and single-count linked movements.
 
-- [ ] T093 [P] [US14] Unit-test lease periods, partial/late rent, vacancy,
-  deposit liabilities, and cost-date behavior in
+- [ ] T093 [P] [US14] Unit-test inclusive vacancy start/end dates, open-ended
+  vacancy, invalid date order, overlap rejection against active leases,
+  partial/late rent, deposit liabilities, and cost-date behavior in
   `tests/unit/rentals/RentalLifecycleTest.php`
 - [ ] T094 [P] [US14] Unit-test per-property net cash flow and linked
   income/expense single-counting in
   `tests/unit/rentals/RentalCashFlowTest.php`
-- [ ] T095 [P] [US14] Contract-test property, lease, charge, deposit, cost,
-  and report routes in `tests/contract/RentalContractTest.php`
-- [ ] T096 [P] [US14] Integration-test house/apartment separation, authorized
-  access, rent lifecycle, deposits, costs, and reports in
+- [ ] T095 [P] [US14] Contract-test property, lease, vacancy, tenant-alias
+  removal, charge, deposit, cost, and report routes in
+  `tests/contract/RentalContractTest.php`
+- [ ] T096 [P] [US14] Integration-test house/apartment separation, rental
+  cross-user read/write denial, an own-record positive control, unchanged data
+  after denied writes, rent lifecycle, deposits, costs, and reports in
   `tests/integration/RentalWorkflowTest.php`
-- [ ] T097 [US14] Implement `RentalProperty.owner_id`,
+- [ ] T097 [US14] Implement `RentalProperty.id`, `RentalProperty.owner_id`,
   `RentalProperty.property_type`, `RentalProperty.name`,
   `RentalProperty.occupancy_status`, `RentalProperty.notes`,
-  `RentalTenant.owner_id`, `RentalTenant.display_name`,
-  `RentalTenant.contact_reference`, `RentalTenant.notes`,
-  `RentalLease.owner_id`, `RentalLease.property_id`,
+  `RentalTenant.id`, `RentalTenant.owner_id`, `RentalTenant.alias`,
+  `RentalVacancy.id`, `RentalVacancy.owner_id`, `RentalVacancy.property_id`,
+  `RentalVacancy.start_date`, `RentalVacancy.end_date`,
+  `RentalLease.id`, `RentalLease.owner_id`, `RentalLease.property_id`,
   `RentalLease.tenant_id`,
   `RentalLease.start_date`, `RentalLease.end_date`,
   `RentalLease.rent_amount`, `RentalLease.payment_frequency`,
-  `RentalLease.status`, and `RentalLease.notes` using `data-model.md` in
+  `RentalLease.status`, and `RentalLease.notes` using
+  `specs/001-household-finance/data-model.md` in
   `src/domain/rentals/RentalProperty.php`,
   `src/domain/rentals/RentalTenant.php`,
+  `src/domain/rentals/RentalVacancy.php`,
   `src/domain/rentals/RentalLease.php`, and
   `src/persistence/migrations/006_rentals.sql`
-- [ ] T098 [US14] Implement `RentalCharge.owner_id`, `RentalCharge.due_date`,
+- [ ] T098 [US14] Implement `RentalCharge.id`, `RentalCharge.owner_id`,
+  `RentalCharge.due_date`,
   `RentalCharge.property_id`, `RentalCharge.lease_id`,
   `RentalCharge.amount_due`, `RentalCharge.paid_amount`,
   `RentalCharge.paid_date`, `RentalCharge.status`,
   `RentalCharge.income_record_id`, `RentalCharge.transaction_id`,
-  `RentalDeposit.owner_id`, `RentalDeposit.property_id`,
+  `RentalDeposit.id`, `RentalDeposit.owner_id`, `RentalDeposit.property_id`,
   `RentalDeposit.lease_id`,
   `RentalDeposit.amount`, `RentalDeposit.received_date`,
   `RentalDeposit.refunded_amount`, `RentalDeposit.refunded_date`,
   `RentalDeposit.status`, `RentalDeposit.transaction_id`,
-  `RentalDeposit.notes`, `RentalCost.owner_id`, `RentalCost.property_id`,
+  `RentalDeposit.notes`, `RentalCost.id`, `RentalCost.owner_id`,
+  `RentalCost.property_id`,
   `RentalCost.category`,
   `RentalCost.amount`, `RentalCost.incurred_date`, `RentalCost.paid_date`,
   `RentalCost.transaction_id`, `RentalCost.bill_id`, and `RentalCost.notes`
@@ -477,10 +500,13 @@ authorization, and single-count linked movements.
   in `src/domain/rentals/RentalCharge.php`,
   `src/domain/rentals/RentalDeposit.php`, and
   `src/domain/rentals/RentalCost.php`
-- [ ] T099 [US14] Implement due/paid/outstanding rent, occupancy, deposit, and
-  unique-cost/net-cash-flow rules in `src/domain/rentals/RentalService.php`
+- [ ] T099 [US14] Implement inclusive vacancy-period validation, open-ended
+  vacancies, rejection of overlap with an active lease, due/paid/outstanding
+  rent, occupancy, deposit, and unique-cost/net-cash-flow rules in
+  `src/domain/rentals/RentalService.php`
 - [ ] T100 [US14] Add owner-scoped property, tenant, lease, rent, deposit, cost,
-  and report routes in `src/http/controllers/RentalController.php`
+  vacancy, tenant-alias removal, and report routes in
+  `src/http/controllers/RentalController.php`
 - [ ] T101 [US14] Add responsive per-property rental dashboards and forms for
   tenant/lease, rent, deposit, vacancy, and costs in
   `src/http/views/rentals.php`
@@ -497,22 +523,36 @@ linked cash movements and refundable deposits are classified correctly.
 **Independent Test**: Create a goal, add contributions, verify progress and
 remaining amount, and archive it.
 
-- [ ] T102 [P] [US7] Unit-test goal progress and archive lifecycle in
+- [ ] T102 [P] [US7] Unit-test dated owner-scoped goal progress entries,
+  optional same-owner transaction references without additional cash movement,
+  and archive lifecycle in
   `tests/unit/finance/GoalTest.php`
-- [ ] T103 [P] [US7] Contract-test goal and contribution endpoints in
+- [ ] T103 [P] [US7] Contract-test goal and progress-entry endpoints,
+  including ownership validation and non-movement behavior, in
   `tests/contract/GoalContractTest.php`
-- [ ] T104 [P] [US7] Integration-test goal progress and archive history in
+- [ ] T104 [P] [US7] Integration-test goal progress history, linked-transaction
+  non-duplication, and archive history in
   `tests/integration/GoalWorkflowTest.php`
-- [ ] T105 [US7] Implement `Goal` constraints from data-model.md:
-  `Goal.owner_id`, `Goal.name`, `Goal.target_amount`, `Goal.target_date`,
-  `Goal.status`, and `Goal.contributions` in
-  `src/domain/finance/Goal.php` and
+- [ ] T105 [US7] Implement `Goal` constraints from
+  `specs/001-household-finance/data-model.md`:
+  `Goal.id`, `Goal.owner_id`, `Goal.name`, `Goal.target_amount`,
+  `Goal.target_date`, `Goal.status`, and `Goal.progress_entries`; implement
+  `GoalProgressEntry.id`, `GoalProgressEntry.owner_id`,
+  `GoalProgressEntry.goal_id`, `GoalProgressEntry.date`,
+  `GoalProgressEntry.amount`, and `GoalProgressEntry.transaction_id` as defined
+  in `specs/001-household-finance/data-model.md` in
+  `src/domain/finance/Goal.php`,
+  `src/domain/finance/GoalProgressEntry.php`, and
   `src/persistence/migrations/007_goals.sql`
-- [ ] T106 [US7] Implement goal progress and archive service in
+- [ ] T106 [US7] Implement owner-scoped goal progress-entry creation,
+  same-owner optional transaction linking without cash movement, and archive
+  service in
   `src/domain/finance/GoalService.php`
-- [ ] T107 [US7] Implement goal controller routes in
+- [ ] T107 [US7] Implement owner-scoped goal and progress-entry controller
+  routes in
   `src/http/controllers/GoalController.php`
-- [ ] T108 [US7] Add responsive goal entry, progress, and archive views in
+- [ ] T108 [US7] Add responsive goal entry, dated progress-entry, and archive
+  views in
   `src/http/views/goals.php`
 
 **Checkpoint**: User Story 7 is independently functional and testable.
@@ -536,11 +576,11 @@ correct and delete a record and verify report updates.
 - [ ] T112 [P] [US9] Integration-test paid/remaining values and consistent
   report updates in `tests/integration/ContributionWorkflowTest.php`
 - [ ] T113 [US9] Implement `Contribution` constraints from data-model.md:
-  `Contribution.owner_id`, `Contribution.category`, `Contribution.amount`,
-  `Contribution.date`,
+  `Contribution.id`, `Contribution.owner_id`, `Contribution.category`,
+  `Contribution.amount`, `Contribution.date`,
   `Contribution.account_id`, `Contribution.transaction_id`,
-  `Contribution.payment_method`, and
-  `Contribution.recipient`, and `Contribution.notes` in
+  `Contribution.payment_method`, `Contribution.recipient`, and
+  `Contribution.notes` in
   `src/domain/finance/Contribution.php` and
   `src/persistence/migrations/008_contributions.sql`
 - [ ] T114 [US9] Implement contribution and estimate-reconciliation service in
@@ -575,7 +615,7 @@ estimate result and disclosure.
 - [ ] T122 [P] [US8] Integration-test estimate disclosure and prior-payment
   application in `tests/integration/ZakatWorkflowTest.php`
 - [ ] T123 [US8] Implement `ZakatEstimate` constraints from data-model.md:
-  `ZakatEstimate.owner_id`, `ZakatEstimate.period`,
+  `ZakatEstimate.id`, `ZakatEstimate.owner_id`, `ZakatEstimate.period`,
   `ZakatEstimate.source_breakdown`,
   `ZakatEstimate.assumptions`, `ZakatEstimate.formula`,
   `ZakatEstimate.result`, `ZakatEstimate.status`, and
@@ -602,32 +642,44 @@ authenticated, validated flows.
 **Independent Test**: Change/remove a photo and change a password with valid
 and invalid inputs, verifying authorization and secure file handling.
 
-- [ ] T127 [P] [US11] Unit-test profile-photo validation and removal behavior
-  in `tests/unit/profile/ProfilePhotoTest.php`
-- [ ] T128 [P] [US11] Unit-test password-change validation and re-authentication
-  in `tests/unit/profile/PasswordChangeTest.php`
+- [ ] T127 [P] [US11] Unit-test profile-photo validation for JPEG, PNG, and
+  WebP up to 5 MiB, rejection of other/unsafe files, and removal behavior in
+  `tests/unit/profile/ProfilePhotoTest.php`
+- [ ] T128 [P] [US11] Unit-test the 12-character minimum, absence of
+  composition rules, password confirmation, current-password re-authentication,
+  and password-change validation in
+  `tests/unit/profile/PasswordChangeTest.php`
 - [ ] T129 [P] [US11] Contract-test profile, photo, and password endpoints in
   `tests/contract/ProfileContractTest.php`
-- [ ] T130 [P] [US11] Integration-test secure photo/password workflows and
-  cross-user denial in `tests/integration/ProfileWorkflowTest.php`
-- [ ] T131 [US11] Implement `UserProfile` constraints from data-model.md:
-  `UserProfile.owner_id`, `UserProfile.display_name`,
+- [ ] T130 [P] [US11] Integration-test secure photo/password workflows,
+  invalidation of all sessions including the current session after a successful
+  password change, and cross-user denial in
+  `tests/integration/ProfileWorkflowTest.php`
+- [ ] T131 [US11] Implement `UserProfile` constraints from
+  `specs/001-household-finance/data-model.md`:
+  `UserProfile.id`, `UserProfile.owner_id`, `UserProfile.display_name`,
   `UserProfile.photo_reference`,
   `UserProfile.photo_status`, `UserProfile.password_hash`, and
   `UserProfile.password_updated_at` in
   `src/domain/profile/UserProfile.php` and
   `src/persistence/migrations/002_profiles.sql`
-- [ ] T132 [US11] Implement `ProfilePhoto` constraints from data-model.md:
-  `ProfilePhoto.owner_id`, `ProfilePhoto.storage_key`,
+- [ ] T132 [US11] Implement `ProfilePhoto` constraints from
+  `specs/001-household-finance/data-model.md`:
+  `ProfilePhoto.id`, `ProfilePhoto.owner_id`, `ProfilePhoto.storage_key`,
   `ProfilePhoto.mime_type`,
-  `ProfilePhoto.size_bytes`, `ProfilePhoto.checksum`, and
+  `ProfilePhoto.size_bytes` (JPEG/PNG/WebP, at most 5,242,880 bytes),
+  `ProfilePhoto.checksum`, and
   `ProfilePhoto.status` in `src/domain/profile/ProfilePhoto.php` and
   `src/persistence/migrations/002_profiles.sql`
-- [ ] T133 [US11] Implement profile-photo validation, storage, replacement,
-  and removal service in `src/domain/profile/ProfileService.php`
-- [ ] T134 [US11] Implement password re-authentication and approved policy
-  change service in `src/domain/profile/PasswordService.php`
-- [ ] T135 [US11] Implement profile controller routes in
+- [ ] T133 [US11] Implement private profile-photo validation for JPEG, PNG,
+  and WebP up to 5 MiB, storage, replacement, and removal in
+  `src/domain/profile/ProfileService.php`
+- [ ] T134 [US11] Implement current-password re-authentication, matching
+  confirmation, a 12-character minimum with no composition rules, and
+  invalidation of all sessions after password change in
+  `src/domain/profile/PasswordService.php`
+- [ ] T135 [US11] Implement owner-scoped profile, photo, and password routes
+  that enforce approved file and password rules in
   `src/http/controllers/ProfileController.php`
 - [ ] T136 [US11] Add responsive profile photo/password views in
   `src/http/views/profile.php`
@@ -648,12 +700,15 @@ compare periods, and verify linked bills/transactions count only once.
 - [ ] T137 [P] [US13] Unit-test category validation, optional quantities, and
   compatible-unit comparison in `tests/unit/consumption/ConsumptionRecordTest.php`
 - [ ] T138 [P] [US13] Integration-test linked bill/transaction single-counting,
-  period reports, and cross-user access denial in
+  period reports, cross-user read and write denial, analytics exclusion of the
+  other owner's records, an own-record positive control, and unchanged data
+  after denied writes in
   `tests/integration/ConsumptionWorkflowTest.php`
 - [ ] T139 [P] [US13] Contract-test consumption create, edit, and report
   endpoints in `tests/contract/ConsumptionContractTest.php`
 - [ ] T140 [US13] Implement `ConsumptionRecord` using `data-model.md` fields
-  `ConsumptionRecord.owner_id`, `ConsumptionRecord.category`,
+  `ConsumptionRecord.id`, `ConsumptionRecord.owner_id`,
+  `ConsumptionRecord.category`,
   `ConsumptionRecord.date`,
   `ConsumptionRecord.period`, `ConsumptionRecord.amount`,
   `ConsumptionRecord.quantity`, `ConsumptionRecord.unit`,
@@ -680,15 +735,20 @@ available without double-counting linked cash movements.
 
 - [ ] T144 [P] Add cross-story exact-money and period regression tests in
   `tests/unit/finance/CrossStoryRegressionTest.php`
-- [ ] T145 [P] Add end-to-end monthly review validation in
+- [ ] T145 [P] Add an end-to-end monthly review covering income, bills,
+  budgets, accounts, goals, and giving; record elapsed time and pass/fail
+  against SC-012's 10-minute maximum in
   `tests/integration/MonthlyReviewTest.php`
 - [ ] T146 [P] Add privacy and routine-log review checks in
   `tests/security/PrivacyTest.php`
-- [ ] T147 [P] Add responsive-layout and accessibility regression tests at phone
-  and desktop sizes for the dashboard and normal post-cutover entry, payslip
-  review, consumption entry and analytics, and separate house/apartment rental
-  tracking in
-  `tests/security/ResponsiveAccessibilityRegressionTest.php`
+- [ ] T147 [P] At 375x812 and 1366x768 CSS pixels, test the dashboard and normal
+  post-cutover entry, payslip review, consumption entry and analytics, and
+  separate house/apartment rental tracking. For each viewport report pass/total
+  and pass rate against SC-013 and SC-026's 95% threshold; check horizontal
+  page scrolling and inaccessible controls, counting individual task/control
+  checks rather than one aggregate per workflow. Keep keyboard and accessibility
+  assertions out of this layout-test denominator; verify them separately under
+  SC-014 and T022 in `tests/security/ResponsiveLayoutRegressionTest.php`
 - [ ] T148 [P] Add secure profile-photo and password regression tests in
   `tests/security/ProfileSecurityRegressionTest.php`
 - [ ] T149 Add database migration rollback and data-preservation procedure in
@@ -701,14 +761,22 @@ available without double-counting linked cash movements.
   `.github/workflows/deploy.yml` and `docs/deployment.md`
 - [ ] T153 Run `specs/001-household-finance/quickstart.md` validation and record
   unavailable checks in `specs/001-household-finance/validation.md`
-- [ ] T154 Add synthetic seed-to-dashboard and cross-owner denial fixtures
-  only in `tests/integration/SyntheticSeedDashboardTest.php` and
+- [ ] T154 Add a synthetic seed-to-dashboard check using two synthetic users:
+  verify the intended user's seeded canonical records appear, the other user
+  cannot read or modify them through routes, reports, or drill-downs, an
+  own-record positive control succeeds, and denied writes leave data unchanged.
+  Keep fixtures synthetic-only in
+  `tests/integration/SyntheticSeedDashboardTest.php` and
   `tests/fixtures/seeds/synthetic_seed.sql`
-- [ ] T155 Add local-MySQL verification for historical snapshot intervals
-  calculated from prior confirmed balances, each account's cutoff/reference/
-  computed balances, differences, underdetermined intervals, unresolved rows,
-  idempotent second seed run, no balance change on rerun, first post-cutover
-  transaction applied once, and owner isolation using synthetic-only data in
+- [ ] T155 Add synthetic-only local-MySQL verification that each account's
+  computed cutover balance matches its expected reference balance and reports
+  the cutoff, reference/computed balances, differences, and unresolved rows by
+  account; calculate historical snapshot intervals from prior confirmed
+  balances, report underdetermined intervals, and do not treat a matching
+  balance as proof of complete history. Run the seed twice and verify no
+  duplicate rows or balance changes, apply the first post-cutover transaction
+  and verify the balance changes exactly once, and verify owner isolation using
+  synthetic-only data in
   `tests/integration/CutoverSeedMySqlTest.php`
 - [ ] T156 Document external private seed preparation, canonical schema
   mappings, stable keys, cutoff semantics, and reconciliation output in
@@ -720,12 +788,16 @@ available without double-counting linked cash movements.
 
 ### Phase Dependencies
 
-- Setup (Phase 1) has no dependencies. Record unavailable local runtimes and
-  unverified Hostinger limits explicitly; do not infer compatible versions.
-- The SQL-only T009 foundation migration may be authored after the environment
-  probe and project-structure task without PHP packages. PHP-dependent setup
-  tasks remain gated on runtime verification; all user stories still depend on
-  the complete foundational phase.
+- Setup (Phase 1) has no dependencies. Local PHP 8.3.36, `pdo_mysql`, and a
+  read-only connection to the local MySQL 8.4.3 test schema are verified;
+  Hostinger limits and compatibility remain unresolved.
+- T009's checked status confirms creation of the SQL-only foundation migration
+  file, not application to `fintrackdev`; T155 must verify schema and cutover
+  behavior with synthetic data. T005/T006 depend on the dependency selection
+  in T003. Remaining
+  PHP-dependent work uses the verified local runtime; production reliance stays
+  gated on Hostinger compatibility. All user stories depend on the complete
+  foundational phase.
 - User stories (Phases 3-16) depend on Foundational and may proceed in priority
   order or in parallel when staffed.
 - Polish (Phase 17) depends on all selected user stories.
@@ -771,8 +843,9 @@ These tasks use different test files and can run together before implementation.
 
 - T154 requires the canonical schema and the persisted-record dashboard path;
   fixtures must remain synthetic.
-- T155 depends on T154 and a verified local MySQL/MariaDB runtime. Its output
-  reports each account's cutoff, reference/computed balances, differences, and
+- T155 depends on T154 and the verified local MySQL connection. Use synthetic
+  fixtures only. Its output reports each account's cutoff,
+  reference/computed balances, differences, and
   unresolved rows; a missing prior confirmed snapshot remains underdetermined.
 - T156 documents the schema and cutover rules established by T009/T155, without
   containing real seed SQL or source data.

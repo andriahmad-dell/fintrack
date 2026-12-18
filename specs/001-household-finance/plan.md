@@ -1,6 +1,6 @@
 # Implementation Plan: FinTrack Household Finance
 
-**Branch**: `001-household-finance` | **Date**: 2026-12-14
+**Branch**: `add-spec-kit` | **Date**: 2026-12-18
 **Spec**: [spec.md](spec.md)
 
 ## Summary
@@ -21,34 +21,42 @@ bank-account/digital-wallet management, remain in scope.
 
 The implementation direction is PHP with MySQL, local development through
 Laragon, and deployment to the user's Hostinger plan. Exact runtime versions,
-extensions, resource limits, and Hostinger capabilities remain pre-implementation
-validation constraints rather than assumptions.
+extensions, resource limits, and Hostinger capabilities have been separated
+into verified local facts and unresolved target-hosting constraints rather than
+assumed.
 
 ## Technical Context
 
-**Language/Version**: PHP; exact version to verify against Laragon and Hostinger
+**Language/Version**: PHP 8.3.36 is verified locally in Laragon; Hostinger's
+PHP version and compatibility remain **NEEDS CLARIFICATION**.
 
-**Primary Dependencies**: Minimal PHP standard-library implementation; any
-framework, PDF/text extractor, or OCR dependency requires verified compatibility
-with the actual PHP and Hostinger constraints. Inspect the application assets
-before UI work and preserve the existing CSS/JavaScript stack where practical.
-No application code, CSS/JavaScript stack, or manifest was found in the
-repository checkout; do not assume one. Workbook parsing belongs only to the
-external private seed-preparation process and is not an application dependency.
+**Primary Dependencies**: Minimal PHP standard-library implementation; the
+test runner and any PDF/text/OCR dependency are **NEEDS CLARIFICATION** pending
+Hostinger compatibility verification and explicit privacy decisions. Inspect
+application assets before UI work and preserve an existing CSS/JavaScript stack
+where practical. No pre-existing PHP application source, front-end stack, or
+manifest was found in the checkout; the initial SQL migration is not an
+application importer. Workbook parsing belongs only to the external private
+seed-preparation process and is not an application dependency.
 
-**Storage**: MySQL; exact engine/version and required extensions to verify
+**Storage**: Local PHP `pdo_mysql`, the MySQL 8.4.3 client, and a read-only TCP
+connection to the local MySQL 8.4.3 test schema are verified. Hostinger's
+engine/version and extensions remain **NEEDS CLARIFICATION**.
 
 **Testing**: Automated unit, integration, authorization, financial calculation,
 synthetic SQL-seed idempotency/cutover/reconciliation/dashboard, payslip
 extraction/review/privacy, consumption, rental cash-flow/double-counting,
-responsive-layout, accessibility, and secure-file tests; runner selected after
-PHP compatibility verification
+responsive-layout, accessibility, and secure-file tests; compatible test runner
+is **NEEDS CLARIFICATION** pending Hostinger PHP compatibility verification.
 
-**Target Platform**: Browser-based web application on the verified Hostinger
-plan, with local Laragon development
+**Target Platform**: Browser-based web application. Local development uses
+Laragon PHP/MySQL; FinTrack remains in `C:\fintrack` and uses an isolated
+loopback-only PHP development server rather than changing Laragon's shared
+Apache configuration. Exact Hostinger plan capabilities and runtime versions
+are **NEEDS CLARIFICATION**.
 
 **Project Type**: Single web application with server-rendered pages and
-server-side validation, responsive for phone and desktop browsers
+server-side validation, responsive for phone and desktop browsers.
 
 **Performance Goals**: Complete representative monthly review in 10 minutes;
 seed cutover verification must reconcile every mapped account and report every
@@ -61,6 +69,7 @@ importer, no payslip transmission to a third party without an explicit
 privacy/provider decision, no bank credentials or bank integrations, masked
 account identifiers, optional payslip-original retention, no native iOS/Android
 application, secure profile-photo handling, and single-count cash movements
+without changing Laragon's shared Apache settings, JEDA, or JEDA's database.
 
 **Scale/Scope**: One authenticated household user, monthly and annual records,
 one house and one apartment rental, supported consumption categories, and
@@ -90,9 +99,13 @@ historical workbooks as one-time sources; bounded by the feature specification
 - [x] Responsive interface: phone and desktop layouts, touch-friendly controls,
   keyboard access, readable labels, and a FinTrack logo are required.
 - [x] Profile security: photo change/remove and password change require
-  server-side authorization, validation, and no secret exposure.
+  server-side authorization, validation, and no secret exposure. Accept only
+  JPEG/PNG/WebP through 5 MiB. Password changes require current-password
+  re-authentication, matching confirmation, at least 12 characters with no
+  composition rules, and invalidate all sessions.
 - [x] Account safety: multiple bank/digital-wallet accounts use masked
-  identifiers and never store passwords, PINs, or full payment credentials.
+  labels or suffixes only; never request/store full identifiers, passwords,
+  PINs, or full payment credentials.
 - [x] Historical data integrity: the external private seed targets canonical
   schema, is idempotent, reconciles cutover balances, and never creates app
   importer UI or unreviewed balancing entries.
@@ -101,7 +114,11 @@ historical workbooks as one-time sources; bounded by the feature specification
   an explicit privacy/provider decision.
 - [x] Household and rental accounting: consumption quantities are unit-aware;
   rental deposits remain distinct from income and linked cash movements are
-  never counted twice.
+  never counted twice. Tenants have only an optional non-identifying alias,
+  removable on request without deleting history; vacancy periods are explicitly
+  dated and cannot overlap active leases. Goal progress uses dated
+  owner-scoped entries, optionally linked to an existing transaction without
+  creating a cash movement.
 
 ## Project Structure
 
@@ -140,6 +157,8 @@ src/
 │   │   ├── payslips/
 │   │   └── rentals/
 ├── persistence/
+│   └── migrations/
+│       └── 001_initial_schema.sql
 └── support/
 
 public/
@@ -153,11 +172,15 @@ tests/
 ├── unit/
 ├── integration/
 ├── contract/
-└── security/
+├── security/
+└── fixtures/
+    └── seeds/  # synthetic fixtures only
 ```
 
 **Structure Decision**: Use one server-side PHP web application with domain
-services separated from HTTP and persistence. This preserves a simple first
+services separated from HTTP and persistence. Local web development uses PHP's
+built-in server bound to loopback on a non-80 port so Apache's shared
+configuration and JEDA remain unchanged. This preserves a simple first
 release and keeps financial rules testable without selecting a framework.
 Inspect and reuse existing CSS/JavaScript assets and conventions where
 practical; the current repository snapshot contains no such assets or manifest,
@@ -188,10 +211,8 @@ decisions:
 
 - Existing CSS/JavaScript stack: none found in the repository snapshot; inspect
   before selecting a lightweight approach and preserve it where practical.
-- Profile-photo formats and size limit: unresolved.
-- Password policy and session invalidation: unresolved.
-- Bank/wallet masking format and identifier validation: unresolved.
-- Formal accessibility standard and browser/viewport matrix: unresolved.
+- Formal accessibility standard remains unresolved; representative responsive
+  regression viewports are 375x812 and 1366x768 CSS pixels.
 - Logo source, brand colors, and export formats: unresolved.
 - Historical workbook filenames, sheets, date conventions, formulas, and
   record mappings: these are inputs to the external private preparation step,
@@ -201,14 +222,13 @@ decisions:
   confirmed snapshots for historical reconciliation, and source coverage remain
   inputs to private preparation; missing anchors and unexplained differences
   remain unresolved and do not authorize fabricated opening adjustments.
-- Local PHP and MySQL runtimes are not present in the current checkout
-  environment; MySQL-specific verification remains blocked until a local
-  MySQL/MariaDB runtime is made available.
+- Local PHP 8.3.36, `pdo_mysql`, and a read-only TCP connection to the local
+  MySQL 8.4.3 test schema are verified. Synthetic migration/seed/cutover checks
+  remain required; Hostinger runtime compatibility is unresolved.
 - Payslip extraction/OCR engine, supported formats/size, confidence thresholds,
   provider, privacy decision, and original retention policy: unresolved; no
   third-party transmission is permitted until an explicit decision is recorded.
 - Standard consumption units and conversion rules: unresolved; incompatible
   units must not be compared or silently converted.
-- Tenant personal/contact fields and retention/deletion policy: unresolved.
 - Whether rental inventory may grow beyond one house and one apartment:
   unresolved; initial implementation scope remains the specified two properties.
