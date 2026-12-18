@@ -64,17 +64,60 @@ The implementation must retain all assumptions and show the formula and inputs.
 - Hard-coded rates: rejected because the user can change rates.
 - Religious ruling or official advice: rejected by the constitution and spec.
 
-## Decision: Preserve any existing CSS/JavaScript stack, but none exists here
+## Decision: Preserve any existing CSS/JavaScript stack where practical
 
 **Rationale**: The repository snapshot contains no CSS, JavaScript, package
 manifest, or frontend configuration. The responsive interface must therefore
-preserve existing conventions if they appear later, but no framework or asset
-pipeline is selected from assumptions.
+inspect and preserve existing conventions if they appear later, but no framework
+or asset pipeline is selected from assumptions. The interface remains branded,
+responsive, touch-friendly, and accessible on phone and desktop.
 
 **Alternatives considered**:
 - Assume a frontend framework: rejected because no existing stack exists.
 - Add a framework without verified compatibility: rejected by the constitution.
 - Use native iOS/Android: rejected by the clarified responsive-web requirement.
+
+## Decision: Treat historical Excel workbooks as one-time bootstrap sources
+
+**Rationale**: Workbook data establishes persistent history for monthly budget
+plans/actuals, salary, balances, dates, and notes. Preview, source/target
+reconciliation, duplicate review, explicit approval, and atomic persistence
+prevent historical records from being silently altered or imported twice. The
+dashboard is derived from approved saved records, not from an uncommitted file.
+
+**Alternatives considered**:
+- Recurring synchronization from the workbooks: rejected by the one-time
+  historical-bootstrap requirement.
+- Direct save during parsing: rejected because user review and reconciliation
+  must precede persistence.
+- Guessing workbook layouts: rejected; actual workbooks were not present in the
+  repository snapshot and mappings remain an implementation gate.
+
+## Decision: Require human review before saving extracted salary data
+
+**Rationale**: Payslip layouts and line items change. Extraction is treated as
+untrusted input; confidence and unknown fields are shown for correction and no
+salary/component records are saved before explicit approval. Original document
+retention remains optional.
+
+**Alternatives considered**:
+- Treat OCR output as authoritative: rejected because extraction can be wrong.
+- Send payslips to a third party by default: rejected; provider and privacy
+  choices must be explicit, and no transmission occurs absent that decision.
+- Require original-document retention: rejected because retention is optional.
+
+## Decision: Keep consumption/rental analysis linked to canonical cash movements
+
+**Rationale**: Consumption usage and rental operational records provide
+analytics, but a linked bill, expense, income, deposit, or transaction remains
+the single representation of the cash movement. Unit comparisons require
+compatible units; refundable deposits are not rental income.
+
+**Alternatives considered**:
+- Add consumption and rent amounts as separate reportable payments: rejected
+  because it double counts the same movement.
+- Automatically convert incompatible usage units: rejected until explicit
+  conversion rules are approved.
 
 ## Open Decisions Before Implementation
 
@@ -85,6 +128,13 @@ pipeline is selected from assumptions.
 - Masking format and validation rule for bank/wallet identifiers.
 - Formal accessibility standard and representative browser/viewport matrix.
 - Logo source, brand colors, and required export formats.
+- Historical workbook filenames, sheets, header rows, formulas, date formats,
+  and reconciliation rules; no workbook is present in the repository snapshot.
+- Payslip PDF/image formats and size limits, extraction/OCR engine, confidence
+  thresholds, provider and privacy decision, and original retention duration.
+- Supported unit catalog and any approved conversions for consumption analytics.
+- Tenant personal/contact fields and retention/deletion policy.
+- Whether rental inventory may grow beyond one house and one apartment.
 
 These choices are intentionally unresolved and must be decided or documented
 as constraints before implementation; they must not be guessed.

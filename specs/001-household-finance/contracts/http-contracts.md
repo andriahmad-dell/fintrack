@@ -31,6 +31,54 @@ Bank and digital-wallet account requests accept only a provider/name and a
 safe masked identifier. Requests containing a full identifier, banking
 password, PIN, or full payment credential are rejected.
 
+## Historical Bootstrap and Payslip Review
+
+- `POST /imports` creates a one-time historical bootstrap batch from a
+  user-selected Excel workbook.
+- `POST /imports/{id}/mapping` confirms sheet and column mappings.
+- `GET /imports/{id}/preview` returns mapped rows, validation warnings,
+  duplicate matches, and source context.
+- `GET /imports/{id}/reconciliation` returns source-to-target totals grouped by
+  period and record type, including unresolved differences.
+- `POST /imports/{id}/approval` atomically saves only explicitly approved rows
+  after duplicate decisions and reconciliation review.
+- `POST /payslips` begins a salary intake from a PDF or image.
+- `GET /payslips/{id}/review` returns extracted fields and line items with
+  source text, confidence/unknown status, and correction fields.
+- `PUT /payslips/{id}/review` saves user corrections and review decisions.
+- `POST /payslips/{id}/approval` saves salary and components only after
+  explicit user approval.
+- `DELETE /payslips/{id}/source` removes the original document when the user
+  declines or revokes optional retention.
+
+Payslip-derived salary is never persisted before review and approval. The
+original document is optional and its retention choice is explicit. No
+third-party provider receives payslip content without an explicit privacy and
+provider decision; absent that decision, no transmission occurs. Extraction
+failure or cancellation creates no salary records.
+
+## Consumption and Rental Management
+
+- `POST /consumption` creates a categorized consumption record with optional
+  quantity/unit and a link to its underlying expense, bill, or transaction.
+- `GET /consumption/reports` returns supported category totals, period
+  comparisons, and unit-compatible usage comparisons.
+- `POST /rentals/properties` creates a house or apartment record.
+- `POST /rentals/{property_id}/leases` creates or updates a tenant lease.
+- `POST /rentals/{property_id}/charges` records rent due and paid amounts,
+  dates, and any linked income/transaction.
+- `POST /rentals/{property_id}/deposits` records a refundable deposit and its
+  receipt/refund links.
+- `POST /rentals/{property_id}/costs` records property operating costs and
+  links any underlying bill or expense/transaction.
+- `GET /rentals/reports` returns per-property and combined occupancy, rent due,
+  rent received, outstanding rent, deposits, costs, and net cash flow.
+
+All consumption and rental operations require authentication and owner-scoped
+authorization. A link to an underlying cash movement prevents the same amount
+from being counted again in dashboard, consumption, rental, or general reports.
+Deposits are not income, and due amounts are not treated as received cash.
+
 ## Profile
 
 - `GET /profile` returns the authenticated user's profile and private-photo

@@ -41,7 +41,16 @@ implementation and testing.
 
 **CRITICAL**: No user story work begins before this phase completes.
 
-- [ ] T009 Create schema migration for ownership and shared record fields in
+- [ ] T009 Create schema migration for `owner_id` ownership constraints on
+  `MonthlyBudget.owner_id`, `Bill.owner_id`, `IncomeRecord.owner_id`,
+  `SalaryComponent.owner_id`, `Account.owner_id`, `UserProfile.owner_id`,
+  `ProfilePhoto.owner_id`, `Transaction.owner_id`,
+  `BalanceSnapshot.owner_id`, `ImportBatch.owner_id`,
+  `PayslipReview.owner_id`, `ConsumptionRecord.owner_id`,
+  `RentalProperty.owner_id`, `RentalTenant.owner_id`, `RentalLease.owner_id`,
+  `RentalCharge.owner_id`, `RentalDeposit.owner_id`, `RentalCost.owner_id`,
+  `ZakatEstimate.owner_id`, `Contribution.owner_id`, `Goal.owner_id`, and
+  `ReportPeriod.owner_id` from `data-model.md` in
   `src/persistence/migrations/001_initial_schema.sql`
 - [ ] T010 Implement exact decimal money value and IDR rounding rules in
   `src/domain/finance/Money.php`
@@ -114,7 +123,8 @@ and verify the planned amount remains unchanged.
 - [ ] T031 [P] [US1] Integration-test budget creation and prior-month retention
   in `tests/integration/BudgetWorkflowTest.php`
 - [ ] T032 [US1] Implement `MonthlyBudget` constraints from data-model.md:
-  `MonthlyBudget.year_month`, `MonthlyBudget.line_items`, and
+  `MonthlyBudget.year_month`, `MonthlyBudget.status`,
+  `MonthlyBudget.line_items`, and
   `MonthlyBudget.actual_values` in `src/domain/finance/MonthlyBudget.php`
 - [ ] T033 [US1] Implement budget creation/edit service in
   `src/domain/finance/BudgetService.php`
@@ -144,7 +154,8 @@ later month, and verify due/payment period separation.
 - [ ] T039 [P] [US2] Integration-test overdue and later-month payment behavior
   in `tests/integration/BillWorkflowTest.php`
 - [ ] T040 [US2] Implement `Bill` constraints from data-model.md:
-  `Bill.status`, `Bill.recurrence`, `Bill.due_date`, `Bill.paid_date`,
+  `Bill.name`, `Bill.category`, `Bill.status`, `Bill.recurrence`,
+  `Bill.due_date`, `Bill.paid_date`,
   `Bill.actual_amount`, `Bill.payment_account_id`, `Bill.payment_method`,
   and `Bill.notes` in `src/domain/finance/Bill.php`
 - [ ] T041 [US2] Implement bill lifecycle and settlement service in
@@ -176,11 +187,12 @@ the link and mismatch review.
 - [ ] T048 [US3] Implement `IncomeRecord` constraints from data-model.md:
   `IncomeRecord.income_type`, `IncomeRecord.source_id`,
   `IncomeRecord.amount`, `IncomeRecord.earning_period`,
-  `IncomeRecord.received_date`, `IncomeRecord.fiscal_year`, and
+  `IncomeRecord.received_date`, `IncomeRecord.source_name`,
+  `IncomeRecord.notes`, `IncomeRecord.fiscal_year`, and
   `IncomeRecord.fiscal_quarter` in `src/domain/finance/IncomeRecord.php`
 - [ ] T049 [US3] Implement `SalaryComponent` constraints from data-model.md:
-  `SalaryComponent.component_type`, `SalaryComponent.amount`, and
-  `SalaryComponent.income_record_id` in
+  `SalaryComponent.component_type`, `SalaryComponent.amount`,
+  `SalaryComponent.income_record_id`, and `SalaryComponent.notes` in
   `src/domain/finance/SalaryComponent.php`
 - [ ] T050 [US3] Implement salary summary/component service and mismatch review
   in `src/domain/finance/SalaryService.php`
@@ -243,14 +255,18 @@ reconciliation, masked identifiers, and classification.
 - [ ] T065 [P] [US5] Add secure identifier and credential-rejection tests in
   `tests/security/AccountSecurityTest.php`
 - [ ] T066 [US5] Implement `Account` constraints from data-model.md:
-  `Account.account_type`, `Account.provider`, `Account.identifier_masked`,
+  `Account.name`, `Account.account_type`, `Account.provider`,
+  `Account.identifier_masked`,
   `Account.opening_balance`, `Account.opening_date`, and `Account.status` in
   `src/domain/finance/Account.php`
 - [ ] T067 [US5] Implement `Transaction` constraints from data-model.md:
   `Transaction.transaction_type`, `Transaction.account_id`,
-  `Transaction.counter_account_id`, and `Transaction.amount` in
+  `Transaction.counter_account_id`, `Transaction.amount`, `Transaction.date`,
+  `Transaction.category`, `Transaction.source_name`, and
+  `Transaction.notes` in
   `src/domain/finance/Transaction.php`
 - [ ] T068 [US5] Implement `BalanceSnapshot` constraints from data-model.md:
+  `BalanceSnapshot.account_id`, `BalanceSnapshot.snapshot_date`,
   `BalanceSnapshot.reported_balance`, `BalanceSnapshot.calculated_balance`,
   `BalanceSnapshot.difference`, and `BalanceSnapshot.review_status` in
   `src/domain/finance/BalanceSnapshot.php`
@@ -282,9 +298,10 @@ approved rows are saved.
 - [ ] T075 [P] [US6] Integration-test atomic import approval and cancellation in
   `tests/integration/ImportWorkflowTest.php`
 - [ ] T076 [US6] Implement `ImportBatch` constraints from data-model.md:
-  `ImportBatch.status`, `ImportBatch.mapping`, `ImportBatch.preview`,
-  `ImportBatch.approved_rows`, `ImportBatch.skipped_rows`, and
-  `ImportBatch.source_context` in `src/domain/imports/ImportBatch.php`
+  `ImportBatch.file_name`, `ImportBatch.file_hash`, `ImportBatch.status`,
+  `ImportBatch.mapping`, `ImportBatch.preview`, `ImportBatch.approved_rows`,
+  `ImportBatch.skipped_rows`, and `ImportBatch.source_context` in
+  `src/domain/imports/ImportBatch.php`
 - [ ] T077 [US6] Implement file parsing and preset mapping service in
   `src/domain/imports/ImportParser.php`
 - [ ] T078 [US6] Implement import validation, duplicate review, and atomic
@@ -349,7 +366,7 @@ remaining amount, and archive it.
 - [ ] T094 [P] [US8] Integration-test goal progress and archive history in
   `tests/integration/GoalWorkflowTest.php`
 - [ ] T095 [US8] Implement `Goal` constraints from data-model.md:
-  `Goal.target_amount`, `Goal.target_date`, `Goal.status`, and
+  `Goal.name`, `Goal.target_amount`, `Goal.target_date`, `Goal.status`, and
   `Goal.contributions` in `src/domain/finance/Goal.php`
 - [ ] T096 [US8] Implement goal progress and archive service in
   `src/domain/finance/GoalService.php`
@@ -379,8 +396,9 @@ estimate result and disclosure.
 - [ ] T102 [P] [US9] Integration-test estimate disclosure and prior-payment
   application in `tests/integration/ZakatWorkflowTest.php`
 - [ ] T103 [US9] Implement `ZakatEstimate` constraints from data-model.md:
-  `ZakatEstimate.source_breakdown`, `ZakatEstimate.assumptions`,
-  `ZakatEstimate.formula`, `ZakatEstimate.result`, and
+  `ZakatEstimate.period`, `ZakatEstimate.source_breakdown`,
+  `ZakatEstimate.assumptions`, `ZakatEstimate.formula`,
+  `ZakatEstimate.result`, `ZakatEstimate.status`, and
   `ZakatEstimate.prior_payments_applied` in
   `src/domain/zakat/ZakatEstimate.php`
 - [ ] T104 [US9] Implement configurable zakat settings and defaults in
@@ -414,7 +432,8 @@ correct and delete a record and verify report updates.
 - [ ] T111 [US10] Implement `Contribution` constraints from data-model.md:
   `Contribution.category`, `Contribution.amount`, `Contribution.date`,
   `Contribution.account_id`, `Contribution.payment_method`, and
-  `Contribution.recipient` in `src/domain/finance/Contribution.php`
+  `Contribution.recipient`, and `Contribution.notes` in
+  `src/domain/finance/Contribution.php`
 - [ ] T112 [US10] Implement contribution and estimate-reconciliation service in
   `src/domain/finance/ContributionService.php`
 - [ ] T113 [US10] Implement correction/deletion audit service in
@@ -467,27 +486,233 @@ and invalid inputs, verifying authorization and secure file handling.
 
 ---
 
-## Phase 15: Polish & Cross-Cutting Concerns
+## Phase 15: User Story 13 - Bootstrap Historical Excel Finance (Priority: P1)
 
-- [ ] T127 [P] Add cross-story exact-money and period regression tests in
+**Goal**: Import one-time historical workbooks into persistent financial
+records with mapping, reconciliation, duplicate protection, and an initial
+dashboard based only on approved saved history.
+
+**Independent Test**: Preview a workbook, map monthly plan/actual expenses,
+salary, balances, dates, and notes, reconcile totals, decide duplicates, approve
+atomically, then verify saved history and dashboard totals.
+
+- [ ] T127 [US13] Inspect the supplied workbooks and record actual sheets,
+  columns, date/formula conventions, and reconciliation rules in
+  `specs/001-household-finance/research.md`; do not infer missing layouts
+- [ ] T128 [P] [US13] Unit-test historical workbook mapping and row validation
+  in `tests/unit/imports/HistoricalBootstrapMappingTest.php`
+- [ ] T129 [P] [US13] Unit-test period/type reconciliation and accepted
+  differences in `tests/unit/imports/HistoricalReconciliationTest.php`
+- [ ] T130 [P] [US13] Unit-test file and row duplicate fingerprints, including
+  renamed files, in `tests/unit/imports/HistoricalDuplicateTest.php`
+- [ ] T131 [P] [US13] Contract-test historical mapping, reconciliation, preview,
+  and approval in `tests/contract/HistoricalBootstrapContractTest.php`
+- [ ] T132 [P] [US13] Integration-test atomic approval, cancellation, retry,
+  dashboard seeding, no partial writes, and cross-user access denial in
+  `tests/integration/HistoricalBootstrapWorkflowTest.php`
+- [ ] T133 [US13] Extend `ImportBatch` using `data-model.md` fields
+  `ImportBatch.import_purpose`, `ImportBatch.period_coverage`,
+  `ImportBatch.reconciliation`, and `ImportBatch.approval_timestamp` in
+  `src/domain/imports/ImportBatch.php` and
+  `src/persistence/migrations/002_historical_bootstrap.sql`
+- [ ] T134 [US13] Implement workbook sheet/column mapping and row parsing for
+  the confirmed source layouts in `src/domain/imports/HistoricalWorkbookParser.php`
+- [ ] T135 [US13] Implement source/target reconciliation and file/row duplicate
+  review in `src/domain/imports/HistoricalBootstrapService.php`
+- [ ] T136 [US13] Implement atomic approval and provenance persistence in
+  `src/persistence/HistoricalImportRepository.php`
+- [ ] T137 [US13] Add owner-scoped historical bootstrap routes in
+  `src/http/controllers/HistoricalImportController.php`
+- [ ] T138 [US13] Add mapping, reconciliation, duplicate-decision, and approval
+  screens in `src/http/views/historical-import.php`
+- [ ] T139 [US13] Integrate approved historical records into the initial
+  dashboard without counting plans or snapshots as cash movement in
+  `src/domain/reports/ReportService.php` and
+  `tests/integration/HistoricalDashboardTest.php`
+
+**Checkpoint**: Historical bootstrap is independently testable and the initial
+dashboard reflects saved, reconciled history.
+
+---
+
+## Phase 16: User Story 14 - Review Payslip Salary Updates (Priority: P1)
+
+**Goal**: Support manual salary entry and future PDF/image payslip extraction,
+with confidence/unknown-field review, user correction/approval, optional
+original retention, and no unapproved third-party transmission.
+
+**Independent Test**: Submit changing payslip layouts and line items, review
+source text and confidence flags, correct and approve values, then verify only
+approved salary records persist and retention/privacy choices are respected.
+
+- [ ] T140 [US14] Resolve supported PDF/image formats, extraction engine,
+  confidence-review threshold, provider/privacy decision, and original
+  retention policy in `specs/001-household-finance/research.md`; prohibit
+  third-party transmission absent explicit approval
+- [ ] T141 [P] [US14] Unit-test extraction provenance, variable layouts,
+  line-item mapping, low-confidence, and unknown-field behavior in
+  `tests/unit/payslips/PayslipExtractionTest.php`
+- [ ] T142 [P] [US14] Security-test authorization, private temporary storage,
+  optional retention, and no external transmission without an explicit
+  provider decision in `tests/security/PayslipPrivacyTest.php`
+- [ ] T143 [P] [US14] Contract-test upload, review/correction, approval, and
+  original deletion in `tests/contract/PayslipReviewContractTest.php`
+- [ ] T144 [P] [US14] Integration-test manual salary compatibility, no-save
+  before approval, corrected component persistence, and cleanup in
+  `tests/integration/PayslipReviewWorkflowTest.php`
+- [ ] T145 [US14] Implement `PayslipReview` using `data-model.md` fields
+  `PayslipReview.file_name`, `PayslipReview.file_hash`,
+  `PayslipReview.source_retention_choice`, `PayslipReview.extraction_status`,
+  `PayslipReview.extracted_fields`, `PayslipReview.line_items`,
+  `PayslipReview.reviewed_fields`, `PayslipReview.confidence_by_field`,
+  `PayslipReview.unknown_fields`, `PayslipReview.corrections`,
+  `PayslipReview.approval_status`, `PayslipReview.source_text_reference`,
+  `PayslipReview.created_at`, `PayslipReview.approved_at`, and
+  `PayslipReview.retention_expires_at` in
+  `src/domain/payslips/PayslipReview.php` and
+  `src/persistence/migrations/003_payslip_review.sql`
+- [ ] T146 [US14] Implement extraction behind the approved privacy/provider
+  boundary and preserve source text and field confidence in
+  `src/domain/payslips/PayslipExtractionService.php`
+- [ ] T147 [US14] Implement user correction, explicit approval, and creation of
+  salary/component records only after approval in
+  `src/domain/payslips/PayslipReviewService.php`
+- [ ] T148 [US14] Implement private temporary-file validation and user-selected
+  original retention/deletion in `src/domain/payslips/PayslipFileService.php`
+- [ ] T149 [US14] Add owner-scoped payslip upload, review, approval, and source
+  deletion routes in `src/http/controllers/PayslipController.php`
+- [ ] T150 [US14] Add manual/payslip choice, extraction review, confidence and
+  unknown-field correction, approval, and retention controls in
+  `src/http/views/payslip-review.php`
+
+**Checkpoint**: Payslip-derived salary is saved only after user review and
+approval; original-file retention and provider use honor explicit decisions.
+
+---
+
+## Phase 17: User Story 15 - Analyze Household Consumption (Priority: P2)
+
+**Goal**: Record and compare electricity, water, phone/mobile, internet,
+household, and vehicle fuel/maintenance costs with optional compatible usage
+units and single-count expenses.
+
+**Independent Test**: Enter supported categories with and without usage units,
+compare periods, and verify linked bills/transactions count only once.
+
+- [ ] T151 [P] [US15] Unit-test category validation, optional quantities, and
+  compatible-unit comparison in `tests/unit/consumption/ConsumptionRecordTest.php`
+- [ ] T152 [P] [US15] Integration-test linked bill/transaction single-counting,
+  period reports, and cross-user access denial in
+  `tests/integration/ConsumptionWorkflowTest.php`
+- [ ] T153 [P] [US15] Contract-test consumption create, edit, and report
+  endpoints in `tests/contract/ConsumptionContractTest.php`
+- [ ] T154 [US15] Implement `ConsumptionRecord` using `data-model.md` fields
+  `ConsumptionRecord.category`, `ConsumptionRecord.date`,
+  `ConsumptionRecord.period`, `ConsumptionRecord.amount`,
+  `ConsumptionRecord.quantity`, `ConsumptionRecord.unit`,
+  `ConsumptionRecord.transaction_id`, `ConsumptionRecord.bill_id`,
+  `ConsumptionRecord.source_name`, and `ConsumptionRecord.notes` in
+  `src/domain/consumption/ConsumptionRecord.php` and
+  `src/persistence/migrations/004_consumption.sql`
+- [ ] T155 [US15] Implement supported category, unit compatibility, and
+  consumption aggregation rules in
+  `src/domain/consumption/ConsumptionService.php`
+- [ ] T156 [US15] Add owner-scoped consumption routes in
+  `src/http/controllers/ConsumptionController.php`
+- [ ] T157 [US15] Add responsive consumption entry, category summaries,
+  period comparisons, and usage views in
+  `src/http/views/consumption.php` and
+  `src/domain/reports/ConsumptionReportService.php`
+
+**Checkpoint**: Consumption spending and compatible usage comparisons are
+available without double-counting linked cash movements.
+
+---
+
+## Phase 18: User Story 16 - Manage House and Apartment Rentals (Priority: P1)
+
+**Goal**: Manage the house and apartment independently, including tenant/lease
+history, rent due/paid, deposits, vacancy, operating costs, and net cash flow.
+
+**Independent Test**: Record leases, due/paid/partial rent, vacancy, refundable
+deposits, and operating costs, then verify per-property and combined cash flow,
+authorization, and single-count linked movements.
+
+- [ ] T158 [P] [US16] Unit-test lease periods, partial/late rent, vacancy,
+  deposit liabilities, and cost-date behavior in
+  `tests/unit/rentals/RentalLifecycleTest.php`
+- [ ] T159 [P] [US16] Unit-test per-property net cash flow and linked
+  income/expense single-counting in
+  `tests/unit/rentals/RentalCashFlowTest.php`
+- [ ] T160 [P] [US16] Contract-test property, lease, charge, deposit, cost,
+  and report routes in `tests/contract/RentalContractTest.php`
+- [ ] T161 [P] [US16] Integration-test house/apartment separation, authorized
+  access, rent lifecycle, deposits, costs, and reports in
+  `tests/integration/RentalWorkflowTest.php`
+- [ ] T162 [US16] Implement `RentalProperty.property_type`,
+  `RentalProperty.name`, `RentalProperty.occupancy_status`,
+  `RentalProperty.notes`, `RentalTenant.display_name`,
+  `RentalTenant.contact_reference`, `RentalTenant.notes`,
+  `RentalLease.property_id`, `RentalLease.tenant_id`,
+  `RentalLease.start_date`, `RentalLease.end_date`,
+  `RentalLease.rent_amount`, `RentalLease.payment_frequency`,
+  `RentalLease.status`, and `RentalLease.notes` using `data-model.md` in
+  `src/domain/rentals/RentalProperty.php`,
+  `src/domain/rentals/RentalTenant.php`,
+  `src/domain/rentals/RentalLease.php`, and
+  `src/persistence/migrations/005_rentals.sql`
+- [ ] T163 [US16] Implement `RentalCharge.due_date`,
+  `RentalCharge.property_id`, `RentalCharge.lease_id`,
+  `RentalCharge.amount_due`, `RentalCharge.paid_amount`,
+  `RentalCharge.paid_date`, `RentalCharge.status`,
+  `RentalCharge.income_record_id`, `RentalCharge.transaction_id`,
+  `RentalDeposit.property_id`, `RentalDeposit.lease_id`,
+  `RentalDeposit.amount`, `RentalDeposit.received_date`,
+  `RentalDeposit.refunded_amount`, `RentalDeposit.refunded_date`,
+  `RentalDeposit.status`, `RentalDeposit.transaction_id`,
+  `RentalDeposit.notes`, `RentalCost.property_id`, `RentalCost.category`,
+  `RentalCost.amount`, `RentalCost.incurred_date`, `RentalCost.paid_date`,
+  `RentalCost.transaction_id`, `RentalCost.bill_id`, and `RentalCost.notes`
+  using `data-model.md`
+  in `src/domain/rentals/RentalCharge.php`,
+  `src/domain/rentals/RentalDeposit.php`, and
+  `src/domain/rentals/RentalCost.php`
+- [ ] T164 [US16] Implement due/paid/outstanding rent, occupancy, deposit, and
+  unique-cost/net-cash-flow rules in `src/domain/rentals/RentalService.php`
+- [ ] T165 [US16] Add owner-scoped property, tenant, lease, rent, deposit, cost,
+  and report routes in `src/http/controllers/RentalController.php`
+- [ ] T166 [US16] Add responsive per-property rental dashboards and forms for
+  tenant/lease, rent, deposit, vacancy, and costs in
+  `src/http/views/rentals.php`
+
+**Checkpoint**: Each property has a separate rental history and net cash flow;
+linked cash movements and refundable deposits are classified correctly.
+
+---
+
+## Phase 19: Polish & Cross-Cutting Concerns
+
+- [ ] T167 [P] Add cross-story exact-money and period regression tests in
   `tests/unit/finance/CrossStoryRegressionTest.php`
-- [ ] T128 [P] Add end-to-end monthly review validation in
+- [ ] T168 [P] Add end-to-end monthly review validation in
   `tests/integration/MonthlyReviewTest.php`
-- [ ] T129 [P] Add privacy and routine-log review checks in
+- [ ] T169 [P] Add privacy and routine-log review checks in
   `tests/security/PrivacyTest.php`
-- [ ] T130 [P] Add responsive-layout and accessibility regression tests in
+- [ ] T170 [P] Add responsive-layout and accessibility regression tests for
+  historical import, payslip review, consumption, and rental workflows at phone
+  and desktop viewports in
   `tests/security/ResponsiveAccessibilityRegressionTest.php`
-- [ ] T131 [P] Add secure profile-photo and password regression tests in
+- [ ] T171 [P] Add secure profile-photo and password regression tests in
   `tests/security/ProfileSecurityRegressionTest.php`
-- [ ] T132 Add database migration rollback and data-preservation procedure in
+- [ ] T172 Add database migration rollback and data-preservation procedure in
   `src/persistence/migrations/rollback.md`
-- [ ] T133 [P] Add setup and verified-environment documentation in
+- [ ] T173 [P] Add setup and verified-environment documentation in
   `docs/setup.md`
-- [ ] T134 [P] Add financial rule and rounding documentation in
+- [ ] T174 [P] Add financial rule and rounding documentation in
   `docs/financial-rules.md`
-- [ ] T135 Add GitHub-to-Hostinger deployment workflow and recovery checklist in
+- [ ] T175 Add GitHub-to-Hostinger deployment workflow and recovery checklist in
   `.github/workflows/deploy.yml` and `docs/deployment.md`
-- [ ] T136 Run `specs/001-household-finance/quickstart.md` validation and record
+- [ ] T176 Run `specs/001-household-finance/quickstart.md` validation and record
   unavailable checks in `specs/001-household-finance/validation.md`
 
 ---
@@ -498,9 +723,9 @@ and invalid inputs, verifying authorization and secure file handling.
 
 - Setup (Phase 1) has no dependencies.
 - Foundational (Phase 2) depends on Setup and blocks every user story.
-- User stories (Phases 3-14) depend on Foundational and may proceed in priority
+- User stories (Phases 3-18) depend on Foundational and may proceed in priority
   order or in parallel when staffed.
-- Polish (Phase 15) depends on all selected user stories.
+- Polish (Phase 19) depends on all selected user stories.
 
 ### User Story Dependencies
 
@@ -510,6 +735,15 @@ and invalid inputs, verifying authorization and secure file handling.
 - US9: uses income records from US3/US4 and contributions from US10.
 - US10: independent after Foundational; integrates with US9.
 - US12: independent after Foundational; uses shared authentication primitives.
+- US13: extends US6 import infrastructure and integrates with US7 dashboard
+  aggregation; workbook-specific parser finalization waits for source workbook
+  inspection.
+- US14: uses US3 salary/component records; extraction implementation waits for
+  the documented OCR and privacy/provider decision.
+- US15: uses shared transaction/bill links and integrates with US7 reports;
+  incompatible units are not compared.
+- US16: uses shared account/income/expense reporting concepts and integrates
+  with US7; rental records remain separately addressable by property.
 
 ### Parallel Opportunities
 
@@ -532,6 +766,18 @@ T120 Integration-test profile security
 
 These tasks use different test files and can run together before implementation.
 
+## Parallel Example: User Stories 13-16
+
+```text
+US13 workbook mapping, reconciliation, and duplicate-detection unit tests
+US14 payslip extraction and privacy-boundary tests
+US15 consumption unit and single-count tests
+US16 rental lifecycle and net-cash-flow tests
+```
+
+These test tasks use separate files and can be prepared in parallel after the
+relevant source-layout and privacy decisions are recorded.
+
 ---
 
 ## Implementation Strategy
@@ -553,6 +799,10 @@ These tasks use different test files and can run together before implementation.
 4. Add US2-US7 -> validate bills, income, accounts, imports, and reports.
 5. Add US8-US10 -> validate goals, zakat, and contributions.
 6. Add US12 -> validate profile-photo and password flows.
+7. Add US13 -> establish historical data and validate dashboard totals.
+8. Add US14 -> validate reviewed salary updates and payslip privacy.
+9. Add US15 and US16 -> validate usage and rental analytics without
+   double-counting linked cash movements.
 
 ---
 

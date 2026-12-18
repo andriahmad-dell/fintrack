@@ -351,11 +351,15 @@ and brand consistency.
    without excessive whitespace or truncated values.
 3. **Given** the user navigates by keyboard, **When** focus moves through a
    form or dialog, **Then** every control has a visible focus state, a useful
-   label, and a logical order.
-4. **Given** the user views a page, **When** the FinTrack app logo and brand
+   label and a logical order, and any validation error is associated with its
+   control and available to assistive technology.
+4. **Given** the user uses assistive technology, **When** the user navigates a
+   page, **Then** interactive controls expose an accessible name and purpose,
+   and status or error feedback is perceivable without relying on color alone.
+5. **Given** the user views a page, **When** the FinTrack app logo and brand
    elements are shown, **Then** the logo is available in an appropriate
    accessible format and remains usable at phone and desktop sizes.
-5. **Given** existing CSS/JavaScript assets are present, **When** the interface
+6. **Given** existing CSS/JavaScript assets are present, **When** the interface
    is implemented, **Then** the existing stack and conventions are preserved
    where practical rather than replaced without justification.
 
@@ -392,6 +396,168 @@ with valid and invalid inputs, and verify authorization and secure file handling
    request is made, **Then** server-side authorization prevents access or
    changes.
 
+---
+
+### User Story 13 - Bootstrap Historical Finance from Excel Workbooks (Priority: P1)
+
+The user imports the supplied Excel workbooks once to establish a persistent
+historical record of monthly plans and actual expenses, salary, balances, dates,
+and notes, then reconciles the saved history before using the dashboard.
+
+**Why this priority**: Historical records are needed for meaningful initial
+reports and to prevent the user from re-entering existing financial history.
+
+**Independent Test**: Preview a historical workbook, map its data, reconcile
+monthly totals and balances, approve it, and verify persisted records appear in
+the initial dashboard without duplicate or partial saving.
+
+**Acceptance Scenarios**:
+
+1. **Given** the user selects a historical Excel workbook, **When** its sheets
+   are analyzed, **Then** the application previews candidate mappings for
+   monthly planned and actual expenses, salary history, balances, dates, and
+   notes without saving records.
+2. **Given** workbook sheets or columns are irregular or ambiguous, **When**
+   the preview is prepared, **Then** the application identifies unknown fields
+   and requires the user to map, correct, or exclude them rather than guessing.
+3. **Given** mapped history is previewed, **When** the user reconciles it,
+   **Then** the application shows source totals and target totals by period and
+   record type, highlights differences, and requires resolution or explicit
+   acceptance of documented differences before approval.
+4. **Given** the workbook contains rows or files already imported, **When**
+   duplicate detection runs, **Then** duplicates are identified and require an
+   explicit keep, skip, or replace decision before any records are saved.
+5. **Given** the user approves a valid historical import, **When** saving
+   completes, **Then** approved records are persisted atomically with source
+   workbook and row context, and the initial dashboard is calculated from those
+   saved records.
+6. **Given** the user cancels or an approved import fails, **When** the
+   operation ends, **Then** no partial records are left behind and the source
+   preview remains available for correction or retry.
+7. **Given** historical records include both plan and actual values, **When**
+   dashboard totals are calculated, **Then** planned amounts are not counted as
+   cash expenses and imported balances do not create duplicate transactions.
+
+---
+
+### User Story 14 - Review and Approve Future Salary from Payslips (Priority: P1)
+
+The user can enter salary manually or provide a payslip PDF/image for text
+extraction or OCR, review and correct extracted fields and line items, and
+approve only verified salary records for saving.
+
+**Why this priority**: Salary changes and variable payslip layouts require a
+repeatable workflow that preserves accuracy without treating extraction as
+authoritative.
+
+**Independent Test**: Submit payslips with different layouts and line items,
+review confidence warnings, correct extracted values, approve a record, and
+verify that only approved values persist and original-file retention is optional.
+
+**Acceptance Scenarios**:
+
+1. **Given** the user chooses manual salary entry, **When** salary components,
+   period, received date, and notes are supplied, **Then** the application
+   saves them through the existing salary record workflow.
+2. **Given** the user uploads a payslip PDF or image, **When** extraction runs,
+   **Then** the application presents recognized salary fields and line items
+   with their source text and confidence or an explicit unknown/low-confidence
+   status.
+3. **Given** a payslip has a changed layout, unfamiliar line item, or
+   low-confidence value, **When** the extraction is reviewed, **Then** the
+   application flags it for user mapping, correction, or exclusion and does
+   not silently infer or discard it.
+4. **Given** extraction results are displayed, **When** the user has not
+   reviewed and approved them, **Then** no salary records are saved.
+5. **Given** the user corrects extracted values and approves the review, **When**
+   the record is saved, **Then** only reviewed values become persistent salary
+   and component records, with extraction provenance retained as appropriate.
+6. **Given** the user declines original-document retention, **When** salary
+   extraction and approval are complete, **Then** the original payslip is
+   deleted according to the disclosed workflow while approved salary data
+   remains.
+7. **Given** an external extraction provider would receive payslip content,
+   **When** no explicit provider and privacy decision has been made, **Then**
+   the application does not send the payslip to that provider.
+
+---
+
+### User Story 15 - Review Household Consumption and Usage (Priority: P2)
+
+The user records and analyzes household consumption expenses for electricity,
+water, phone/mobile, internet, household costs, and vehicle fuel/maintenance,
+including usage units when available.
+
+**Why this priority**: Period and usage comparisons help explain household
+spending while retaining the distinction between a usage record and its
+financial transaction.
+
+**Independent Test**: Enter categorized consumption records with and without
+usage units, compare periods, and verify expense totals count each underlying
+payment only once.
+
+**Acceptance Scenarios**:
+
+1. **Given** the user records a consumption expense, **When** the user selects
+   one of the supported categories and enters date, amount, and optional usage,
+   **Then** the application saves the expense with its period and unit when
+   supplied.
+2. **Given** a consumption record has no available usage quantity, **When** it
+   is saved, **Then** the expense remains valid and reports do not invent a
+   quantity or unit.
+3. **Given** usage records exist for multiple periods, **When** the user
+   compares them, **Then** quantities are compared only when their units are
+   compatible and monetary totals remain separately visible.
+4. **Given** a consumption record is linked to a bill or transaction, **When**
+   dashboards and reports aggregate expenses, **Then** its monetary amount is
+   counted once rather than once as consumption and again as a payment.
+5. **Given** the user reviews consumption analytics, **When** a period or
+   category is selected, **Then** the application shows totals and underlying
+   records for electricity, water, phone/mobile, internet, household costs,
+   and vehicle fuel/maintenance.
+
+---
+
+### User Story 16 - Manage the House and Apartment Rentals (Priority: P1)
+
+The user manages rental activity separately for one house and one apartment,
+including tenants and leases, rent due and paid, deposits, vacancy, operating
+costs, and net cash flow.
+
+**Why this priority**: Rental occupancy and costs have distinct periods and
+cash-flow behavior that must not be conflated with general salary or household
+spending.
+
+**Independent Test**: Configure the house and apartment, record leases, rent
+due and paid, a vacancy, deposits, and costs, then verify per-property and
+combined net cash flow without duplicate income or expense counting.
+
+**Acceptance Scenarios**:
+
+1. **Given** rental properties are configured, **When** the user records the
+   house and apartment, **Then** each property has a separate history and
+   reports do not combine their records without an explicit combined view.
+2. **Given** a property has a tenant and lease, **When** lease dates, rent
+   amount, and status are entered, **Then** the application preserves the lease
+   period and tenant association.
+3. **Given** rent becomes due or is paid late or partially, **When** the user
+   records its due and payment details, **Then** due, paid, outstanding, and
+   payment-period values remain separately visible.
+4. **Given** a property is vacant, **When** the user records vacancy dates,
+   **Then** no rent is represented as received for the vacant period.
+5. **Given** a tenant pays a refundable deposit, **When** it is recorded,
+   **Then** it remains distinct from rental income and is not included in net
+   rental income.
+6. **Given** rental operating costs are recorded, **When** net cash flow is
+   calculated, **Then** actual rent received less unique linked operating costs
+   is shown for the selected property and period.
+7. **Given** rental rent or a cost is linked to an income or expense record,
+   **When** the general dashboard and rental reports are viewed, **Then** the
+   underlying cash movement is counted once across the application.
+8. **Given** a different user attempts to access tenants, leases, deposits, or
+   rental records, **When** the request is made, **Then** server authorization
+   denies it.
+
 ### Edge Cases
 
 - An unpaid or late bill remains visible as overdue and does not become a
@@ -424,6 +590,24 @@ with valid and invalid inputs, and verify authorization and secure file handling
   values; controls remain usable and values remain readable.
 - A keyboard-only user reaches a form or dialog; focus stays visible and no
   control becomes unreachable.
+- A historical workbook has multiple header rows, missing dates, duplicate
+  sheets, formula cells, unknown columns, or totals that do not reconcile; it
+  remains unsaved until mapping and differences are reviewed and approved.
+- A bootstrap file is retried or imported under a different filename; content
+  fingerprints and row-level duplicate review prevent accidental duplication.
+- A payslip contains an unreadable scan, unsupported format, changing layout,
+  low-confidence value, or unknown line item; it is flagged for correction and
+  cannot be saved without review and approval.
+- A payslip extraction fails or is cancelled; no incomplete salary record is
+  saved, and original-document retention follows the user's choice.
+- A payslip would be processed by an external provider without an explicit
+  privacy/provider decision; no data is transmitted.
+- A consumption entry has a quantity but no compatible unit, inconsistent
+  meter period, or a duplicate linked bill; monetary records remain correct and
+  incompatible quantities are not compared.
+- A rental period crosses a month, rent is partial or late, a deposit is
+  refunded, the property is vacant, or a cost is shared; periods and cash
+  movements remain distinguishable and are not double counted.
 
 ## Requirements *(mandatory)*
 
@@ -522,8 +706,10 @@ with valid and invalid inputs, and verify authorization and secure file handling
   FinTrack app logo and consistent visual treatment across financial workflows.
 - **FR-040**: The system MUST provide a responsive web interface that supports
   touch-friendly phone layouts and desktop layouts for data entry and review.
-- **FR-041**: The system MUST provide keyboard-visible focus, useful labels,
-  logical focus order, readable text, and understandable error feedback.
+- **FR-041**: The system MUST provide keyboard access and visible focus, useful
+  labels and accessible names, logical focus order, readable text, and
+  understandable field-associated error feedback that does not rely on color
+  alone.
 - **FR-042**: The system MUST allow the authenticated user to change or remove
   a profile photo.
 - **FR-043**: The system MUST validate profile-photo files before storage,
@@ -544,6 +730,47 @@ with valid and invalid inputs, and verify authorization and secure file handling
   MUST remain an explicit planning decision.
 - **FR-049**: The system MUST remain a responsive web application and MUST NOT
   require native iOS or Android applications.
+- **FR-050**: The system MUST support a one-time historical bootstrap import
+  from the user's Excel workbooks for monthly planned and actual expenses,
+  salary history, balances, dates, and notes.
+- **FR-051**: Historical bootstrap imports MUST provide sheet/column mapping,
+  row-level preview, validation, duplicate protection, reconciliation by
+  period and record type, and explicit user approval before saving.
+- **FR-052**: Historical import approval MUST persist approved rows atomically
+  with source file and row context; cancellation, unresolved rows, or failure
+  MUST NOT leave partial records.
+- **FR-053**: The initial dashboard MUST be based on approved, saved historical
+  records; planned values and balance snapshots MUST NOT be counted as cash
+  movements or expenses.
+- **FR-054**: The system MUST retain the existing manual salary-entry workflow
+  and support future payslip PDF/image intake for text extraction or OCR.
+- **FR-055**: Payslip extraction MUST support variable layouts and line items,
+  preserve extracted source text and confidence/unknown status for review, and
+  flag low-confidence, unrecognized, or ambiguous fields for correction.
+- **FR-056**: The system MUST NOT save payslip-derived salary or component
+  records until the user has reviewed, corrected or confirmed, and explicitly
+  approved the extracted values.
+- **FR-057**: Original payslip PDF/image retention MUST be optional; the
+  application MUST disclose the retention choice and delete unretained originals
+  after the approved workflow according to the selected storage policy.
+- **FR-058**: The system MUST NOT send payslips to a third-party service unless
+  the user has made an explicit privacy and provider decision; no provider or
+  data-sharing choice is presumed.
+- **FR-059**: The system MUST support expense and usage analytics for
+  electricity, water, phone/mobile, internet, household costs, and vehicle
+  fuel/maintenance; usage quantity and unit MUST be captured when available.
+- **FR-060**: Consumption quantities MUST be compared only across compatible
+  units and MUST remain distinct from monetary expense totals.
+- **FR-061**: The system MUST separately manage one house and one apartment as
+  rental properties, including tenants, leases, rent due/paid, deposits,
+  vacancy, operating costs, and per-property and combined net cash flow.
+- **FR-062**: Rental deposits MUST remain distinct from income, and rental
+  amounts linked to general income/expense records MUST NOT be counted twice.
+- **FR-063**: The system MUST authorize every import, payslip, consumption, and
+  rental read/write on the server and keep the associated data private.
+- **FR-064**: A payment, bill, budget actual, consumption detail, rental rent,
+  deposit, or operating cost that describes the same cash movement MUST be
+  linked or classified so that dashboards and reports count that movement once.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -565,6 +792,25 @@ with valid and invalid inputs, and verify authorization and secure file handling
   separate from transactions.
 - **Import Batch**: A user-selected file, mapping, preview, validation result,
   and approved row set.
+- **Historical Bootstrap Import**: A one-time workbook import with mapped
+  monthly plan/actual expenses, salary, balances, dates, notes, reconciliation,
+  duplicate decisions, and approved source-row provenance.
+- **Payslip Review**: A user-reviewed extraction of salary fields and line
+  items, including source text, confidence/unknown flags, corrections,
+  approval, and optional original-document retention.
+- **Consumption Record**: A dated household or vehicle consumption expense
+  with supported category, optional quantity/unit, and a link to its unique
+  underlying financial transaction.
+- **Rental Property**: A house or apartment with occupancy, tenant/lease,
+  rent, deposit, and operating-cost history.
+- **Rental Lease**: A property and tenant association with lease dates, rent
+  terms, and status.
+- **Rental Charge/Payment**: Rent due and paid amounts with due and payment
+  dates, outstanding balance, and links to the underlying income movement.
+- **Rental Deposit**: A refundable or settled deposit associated with a tenant
+  and lease, distinct from income.
+- **Rental Cost**: A property-linked operating cost linked to its underlying
+  expense movement, used in net cash-flow reporting.
 - **Zakat Estimate**: A non-authoritative estimate with selected sources,
   assumptions, formula, period, inputs, result, and prior payments.
 - **Contribution**: An actual zakat, infaq, sadaqah, waqf, or other giving
@@ -606,8 +852,9 @@ with valid and invalid inputs, and verify authorization and secure file handling
 - **SC-013**: In representative phone and desktop viewport tests, at least 95%
   of tested data-entry and review tasks complete without horizontal page
   scrolling or inaccessible controls.
-- **SC-014**: 100% of tested interactive pages provide keyboard-visible focus,
-  useful labels, logical focus order, and readable error feedback.
+- **SC-014**: 100% of tested interactive pages provide keyboard access,
+  keyboard-visible focus, accessible names, logical focus order, and perceivable
+  field-associated error feedback that does not rely on color alone.
 - **SC-015**: 100% of tested profile-photo and password-change scenarios reject
   invalid input, preserve authorization, and avoid exposing secrets or private
   file data in URLs or routine logs.
@@ -616,6 +863,30 @@ with valid and invalid inputs, and verify authorization and secure file handling
   payment credential.
 - **SC-017**: At least 90% of users can change or remove a profile photo and
   change a password without assistance.
+- **SC-018**: 100% of approved historical bootstrap test cases reconcile the
+  imported source totals against saved records by period and record type, or
+  show an explicit accepted difference; none save unresolved rows.
+- **SC-019**: 100% of repeated or renamed bootstrap-file test cases identify
+  previously imported files or rows for user review before saving duplicates.
+- **SC-020**: 100% of tested dashboard totals after bootstrap are derived from
+  saved history and exclude duplicate plan, snapshot, transfer, and payment
+  representations.
+- **SC-021**: 100% of payslip extraction test cases with low-confidence or
+  unknown fields are flagged, and no payslip-derived record is saved before
+  explicit user approval.
+- **SC-022**: 100% of payslip tests confirm original-document retention is
+  optional and no third-party transmission occurs without an explicit
+  provider/privacy decision.
+- **SC-023**: 100% of tested supported consumption categories can be reported
+  by period, and usage comparisons exclude incompatible or missing units.
+- **SC-024**: 100% of rental test cases show due, paid, outstanding, deposit,
+  vacancy, property costs, and net cash flow separately without double
+  counting linked cash movements.
+- **SC-025**: 100% of tested historical import, payslip, consumption, and
+  rental operations deny cross-user access.
+- **SC-026**: At least 95% of representative phone and desktop workflows for
+  historical import, salary review, consumption entry, and rental review
+  complete without horizontal page scrolling or inaccessible controls.
 
 ## Assumptions
 
@@ -635,6 +906,15 @@ with valid and invalid inputs, and verify authorization and secure file handling
 - Exact runtime, hosting, and deployment constraints are deferred to planning.
 - The first release is a responsive web application rather than native iOS or
   Android.
+- The supplied Excel workbooks are one-time historical bootstrap sources, not
+  a recurring synchronization feed; future updates use manual entry or the
+  reviewed payslip workflow.
+- The initial rental scope is one house and one apartment; household
+  consumption analytics cover the named categories and do not imply automated
+  utility-provider integrations.
+- Extracted payslip content is untrusted until explicitly reviewed and approved.
+- No third-party payslip processing is enabled or presumed in the absence of an
+  explicit privacy/provider decision.
 - No existing CSS/JavaScript stack was found in the repository snapshot;
   preserving an existing stack is preferred, while any new stack choice remains
   a planning decision.
@@ -648,7 +928,9 @@ with valid and invalid inputs, and verify authorization and secure file handling
   recurring/one-time bills, salary and other income, accounts and snapshots,
   safe spreadsheet imports, goals, dashboard/reports, and configurable zakat
   estimates with actual contributions, a polished responsive web interface,
-  secure profile management, and multiple bank/digital-wallet accounts.
+  secure profile management, multiple bank/digital-wallet accounts, one-time
+  historical Excel bootstrap, reviewed payslip extraction, consumption
+  analytics, and separate house/apartment rental management.
 - Confirmed exclusions: direct bank integrations, automatic bank scraping,
   investment trading, tax filing, multi-user collaboration, tax advice,
   investment advice, and religious rulings.
@@ -662,9 +944,33 @@ with valid and invalid inputs, and verify authorization and secure file handling
   native iOS and Android are excluded.
 - Confirmed credential boundary: banking passwords, PINs, full payment
   credentials, and bank login credentials must never be stored.
+- Confirmed import boundary: historical workbooks are imported once through
+  preview, reconciliation, duplicate protection, and explicit approval.
+- Confirmed payslip boundary: all extracted values require user review and
+  approval before saving; originals are optional and third-party transmission
+  requires an explicit privacy/provider decision.
+- Confirmed double-counting boundary: each cash movement is counted once even
+  when represented as a bill settlement, expense, consumption detail, rental
+  charge, linked income/cost, or account movement.
 
 ## Open Questions for Planning
 
+- The Excel workbooks are not present in the repository snapshot; what are the
+  source filenames, worksheets, header layouts, and any workbook-specific
+  reconciliation rules?
+- Which extraction approach should be selected for PDF/image payslips, and
+  should processing remain local-only? Any third-party provider requires an
+  explicit privacy and provider decision before transmission.
+- What are the permitted payslip image/PDF formats, size limits, temporary
+  retention duration, and optional original-document retention policy?
+- Which salary fields and unknown line-item categories should be offered as
+  standard mappings, and what confidence threshold should trigger review?
+- Which canonical units should consumption analytics recognize for each
+  category, and how should a user define additional compatible units?
+- Which tenant contact details and lease documents are necessary to retain,
+  and what deletion/retention rules should apply to tenant data?
+- Does the rental scope remain exactly one house and one apartment, or should
+  the user be able to add more properties later?
 - Which existing CSS/JavaScript stack, if any, should be preserved? The
   repository snapshot contains no CSS or JavaScript manifests or source files.
 - Which profile-photo formats and maximum file size should be accepted?

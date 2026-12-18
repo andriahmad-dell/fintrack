@@ -82,8 +82,84 @@ placed in URLs or routine logs.
 
 - `id`, `owner_id`, `file_name`, `file_hash`, `mapping`, `preview`, `status`
 - `approved_rows`, `skipped_rows`, `source_context`
+- `import_purpose`, `period_coverage`, `reconciliation`, `approval_timestamp`
 - State transitions: uploaded -> previewed -> reviewed -> approved/cancelled.
 - Validation: no records are saved until approval; approved batch is atomic.
+  Historical bootstrap batches are one-time sources; file and row fingerprints
+  support duplicate protection even when a file is renamed. Reconciliation
+  compares source and target values by period and record type; differences
+  remain visible and require resolution or explicit documented acceptance.
+
+### PayslipReview
+
+- `id`, `owner_id`, `file_name`, `file_hash`, `source_retention_choice`
+- `extraction_status`, `extracted_fields`, `line_items`, `reviewed_fields`
+- `confidence_by_field`, `unknown_fields`, `corrections`, `approval_status`
+- `source_text_reference`, `created_at`, `approved_at`, `retention_expires_at`
+- State transitions: uploaded -> extracted -> needs_review -> approved/rejected
+  -> source_retained/source_deleted.
+- Validation: extracted content is untrusted; low-confidence and unknown fields
+  require review; no salary record is created before explicit approval.
+  Original document retention is optional and separate from saved salary data.
+  Third-party transmission is prohibited unless an explicit provider and
+  privacy decision has been recorded. Credentials, passwords, and unrelated
+  document metadata are not retained.
+
+### ConsumptionRecord
+
+- `id`, `owner_id`, `category`, `date`, `period`, `amount`, `quantity`, `unit`
+- `transaction_id`, `bill_id`, `source_name`, `notes`
+- Categories: electricity, water, phone_mobile, internet, household, and
+  vehicle_fuel_maintenance.
+- Validation: quantity and unit are optional; quantities are compared only
+  when units are compatible. A consumption record is an analytic detail, not
+  an additional cash movement; its amount links to at most one underlying
+  expense/transaction or bill settlement.
+
+### RentalProperty
+
+- `id`, `owner_id`, `property_type`, `name`, `occupancy_status`, `notes`
+- Property types: house or apartment.
+- Initial scope supports one house and one apartment; expansion remains an
+  explicit future decision.
+- Validation: rental records are private and owner-scoped; occupancy periods
+  cannot imply received rent without a payment record.
+
+### RentalTenant
+
+- `id`, `owner_id`, `display_name`, `contact_reference`, `notes`
+- Validation: tenant data is limited to fields approved during planning; no
+  sensitive identity documents are required by the current scope.
+
+### RentalLease
+
+- `id`, `owner_id`, `property_id`, `tenant_id`, `start_date`, `end_date`
+- `rent_amount`, `payment_frequency`, `status`, `notes`
+- Validation: tenant and property must share the owner; lease periods and
+  inactive/ended status preserve prior rental history.
+
+### RentalCharge
+
+- `id`, `owner_id`, `property_id`, `lease_id`, `due_date`, `amount_due`
+- `paid_amount`, `paid_date`, `status`, `income_record_id`, `transaction_id`
+- Validation: due, paid, and outstanding amounts remain separate; partial and
+  late payments retain both due and receipt periods. Linked income/transaction
+  rows represent the cash movement once.
+
+### RentalDeposit
+
+- `id`, `owner_id`, `property_id`, `lease_id`, `amount`, `received_date`
+- `refunded_amount`, `refunded_date`, `status`, `transaction_id`, `notes`
+- Validation: refundable deposits are not rental income; receipts/refunds link
+  to their underlying account movements without duplicate totals.
+
+### RentalCost
+
+- `id`, `owner_id`, `property_id`, `category`, `amount`, `incurred_date`
+- `paid_date`, `transaction_id`, `bill_id`, `notes`
+- Validation: cost date and payment date remain distinct when supplied; linked
+  expense/transaction or bill settlement is counted once in general and rental
+  reports.
 
 ### ZakatEstimate
 
@@ -111,17 +187,25 @@ placed in URLs or routine logs.
 - `id`, `owner_id`, `period_type`, `start_date`, `end_date`, `date_basis`
 - Date bases: due date, payment date, earning period, received date, or
   snapshot date.
+- Rental reports distinguish rent due date from receipt date and cost-incurred
+  date from payment date; consumption reports expose period and compatible unit.
 
 ## Relationships
 
 - One owner has many budgets, bills, income records, accounts, transactions,
-  snapshots, import batches, estimates, contributions, goals, and profile
-  photos.
+  snapshots, import batches, payslip reviews, consumption records, rental
+  properties, estimates, contributions, goals, and profile photos.
 - One user profile belongs to one owner and may reference one active photo.
 - A salary income record has many salary components.
 - A transaction may reference one account or two accounts for a transfer.
 - A balance snapshot belongs to one account.
 - An import batch approves many source rows but does not replace source context.
+- A payslip review may create one salary record and its components only after
+  approval; retained originals remain optional and private.
+- A consumption record and rental charge/deposit/cost may reference a canonical
+  cash-movement record; reports count that movement once across all views.
+- A rental property has leases, charges, deposits, and costs; each lease may
+  reference a tenant, and tenant/property ownership must match.
 - A zakat estimate references selected income records and prior contributions.
 - A goal has many dated contribution entries.
 - A profile photo belongs to one owner and is never exposed through a public
@@ -138,3 +222,9 @@ placed in URLs or routine logs.
   routine logs or public URLs.
 - Account identifiers are masked before storage and credential fields are
   rejected.
+- Historical workbook plans, actuals, salary, and snapshots retain distinct
+  semantics; a plan or snapshot never becomes a cash expense or transaction.
+- Payslip source content and extracted values are private, user-reviewed, and
+  never transmitted to a third party without an explicit decision.
+- Rental deposits are liabilities rather than rental income, and net cash flow
+  uses actual rent received less unique linked costs for the selected period.

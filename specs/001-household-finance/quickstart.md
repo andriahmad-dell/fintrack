@@ -75,6 +75,38 @@
     - Verify only masked identifiers are shown and stored.
     - Verify passwords, PINs, and full payment credentials are rejected.
 
+16. Bootstrap historical records from the supplied Excel workbooks.
+    - Verify monthly plans/actual expenses, salary, balances, dates, and notes
+      are mapped to persistent records in preview.
+    - Verify source and target totals reconcile by period and record type, with
+      unresolved differences blocking approval.
+    - Verify duplicate files/rows require an explicit decision and approval is
+      atomic.
+    - Verify the initial dashboard uses saved history and excludes planned
+      amounts and balance snapshots from cash movement totals.
+
+17. Enter salary manually and review an uploaded payslip PDF/image.
+    - Verify varying layouts and line items show source text, confidence,
+      unknown fields, and user-correctable values.
+    - Verify no extracted salary is saved before explicit review and approval.
+    - Verify original-document retention is optional and no third-party
+      transmission occurs without an explicit provider/privacy decision.
+
+18. Review consumption analytics.
+    - Verify electricity, water, phone/mobile, internet, household costs, and
+      vehicle fuel/maintenance are categorized and filterable.
+    - Verify usage quantities are optional, units are shown, and only compatible
+      units are compared.
+    - Verify a consumption record linked to a bill/transaction is counted once.
+
+19. Manage the house and apartment rentals.
+    - Verify tenants/leases, due/paid/outstanding rent, deposits, vacancy, and
+      operating costs are visible by property and period.
+    - Verify refundable deposits are not rental income and net cash flow uses
+      actual received rent less unique linked costs.
+    - Verify rental records and linked general income/expenses are not counted
+      twice and cross-user access is denied.
+
 ## Required Checks
 
 - Unit tests for exact monetary arithmetic and rounding.
@@ -84,5 +116,15 @@
 - Responsive layout, keyboard-accessibility, touch-target, and profile-flow
   tests at representative phone and desktop viewports.
 - Secure file tests for profile-photo type, size, metadata, storage, and removal.
+- Historical workbook tests for mapping, reconciliation, duplicate protection,
+  approval, atomic persistence, and initial dashboard calculations.
+- Payslip tests for changing layouts, line items, confidence/unknown fields,
+  correction/approval, optional retention, and third-party privacy boundaries.
+- Consumption tests for categories, optional usage, compatible-unit comparison,
+  and expense single-counting.
+- Rental tests for leases, rent lifecycle, deposits, vacancy, costs, net cash
+  flow, authorization, and single-count linked movements.
+- Responsive phone/desktop and accessibility tests for the new import,
+  payslip-review, consumption, and rental workflows.
 - Regression tests for every defect fixed.
 - Diff checks and test-suite result review before completion or deployment.
