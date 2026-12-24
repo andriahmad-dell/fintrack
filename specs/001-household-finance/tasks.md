@@ -78,25 +78,25 @@ implementation and testing.
   `BalanceSnapshot.review_status`, `BalanceSnapshot.seed_source_key`, and
   `BalanceSnapshot.seed_payload_hash` as defined in `data-model.md` in
   `src/persistence/migrations/001_initial_schema.sql`
-- [ ] T010 [P] Unit-test exact money arithmetic and rounding boundaries in
+- [X] T010 [P] Unit-test exact money arithmetic and rounding boundaries in
   `tests/unit/finance/MoneyTest.php`
-- [ ] T011 Implement exact decimal money value and IDR rounding rules in
+- [X] T011 Implement exact decimal money value and IDR rounding rules in
   `src/domain/finance/Money.php`
-- [ ] T012 [P] Add authorization tests for cross-user reads and writes in
+- [X] T012 [P] Add authorization tests for cross-user reads and writes in
   `tests/security/AuthorizationTest.php`
-- [ ] T013 Implement authenticated-user session and ownership middleware in
+- [X] T013 Implement authenticated-user session and ownership middleware in
   `src/http/middleware/AuthMiddleware.php`
-- [ ] T014 [P] Add security tests for invalid input and state-changing requests
+- [X] T014 [P] Add security tests for invalid input and state-changing requests
   in `tests/security/SecurityMiddlewareTest.php`
-- [ ] T015 Implement request validation, CSRF protection, and safe error mapping
+- [X] T015 Implement request validation, CSRF protection, and safe error mapping
   in `src/http/middleware/SecurityMiddleware.php`
-- [ ] T016 Implement safe database access and transaction wrapper in
+- [X] T016 Implement safe database access and transaction wrapper in
   `src/persistence/Database.php`
-- [ ] T017 [P] Implement private-data-safe logging and error handling in
+- [X] T017 [P] Implement private-data-safe logging and error handling in
   `src/support/ErrorHandler.php`
-- [ ] T018 Implement shared HTTP routing and response helpers in
+- [X] T018 Implement shared HTTP routing and response helpers in
   `src/http/Router.php`
-- [ ] T019 [P] Add contract tests for common authentication and error behavior
+- [X] T019 [P] Add contract tests for common authentication and error behavior
   in `tests/contract/CommonContractTest.php`
 
 **Checkpoint**: Foundation ready; user story phases may proceed independently.

@@ -25,18 +25,23 @@
     "test": "@php vendor/bin/phpunit",
     "lint": [
       "@php -l src/config/bootstrap.php",
-      "@php -l src/config/database.php"
+      "@php -l src/config/database.php",
+      "@php -l src/domain/finance/Money.php",
+      "@php -l src/http/Response.php",
+      "@php -l src/http/Router.php",
+      "@php -l src/http/middleware/AuthMiddleware.php",
+      "@php -l src/http/middleware/SecurityMiddleware.php",
+      "@php -l src/persistence/Database.php",
+      "@php -l src/support/ErrorHandler.php",
+      "@php -l src/support/HttpException.php",
+      "@php -l tests/contract/CommonContractTest.php",
+      "@php -l tests/security/AuthorizationTest.php",
+      "@php -l tests/security/SecurityMiddlewareTest.php",
+      "@php -l tests/unit/finance/MoneyTest.php",
+      "@php -l tests/unit/persistence/DatabaseTest.php"
     ],
-    "format:check": [
-      "@php vendor/bin/php-cs-fixer fix --dry-run --diff --rules=@PSR12 src",
-      "@php vendor/bin/php-cs-fixer fix --dry-run --diff --rules=@PSR12 public",
-      "@php vendor/bin/php-cs-fixer fix --dry-run --diff --rules=@PSR12 tests"
-    ],
-    "format": [
-      "@php vendor/bin/php-cs-fixer fix --rules=@PSR12 src",
-      "@php vendor/bin/php-cs-fixer fix --rules=@PSR12 public",
-      "@php vendor/bin/php-cs-fixer fix --rules=@PSR12 tests"
-    ]
+    "format:check": "@php vendor/bin/php-cs-fixer fix --dry-run --diff --config=.php-cs-fixer.dist.php",
+    "format": "@php vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php"
   },
   "config": {
     "sort-packages": true

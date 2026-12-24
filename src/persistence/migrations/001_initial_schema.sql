@@ -30,11 +30,11 @@ CREATE TABLE accounts (
 CREATE TABLE monthly_budgets (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     owner_id BIGINT UNSIGNED NOT NULL,
-    year_month CHAR(7) NOT NULL,
+    `year_month` CHAR(7) NOT NULL,
     status ENUM('draft', 'active', 'archived') NOT NULL DEFAULT 'active',
     PRIMARY KEY (id),
     UNIQUE KEY uq_budgets_owner_id (owner_id, id),
-    UNIQUE KEY uq_budgets_owner_month (owner_id, year_month),
+    UNIQUE KEY uq_budgets_owner_month (owner_id, `year_month`),
     CONSTRAINT fk_budgets_owner
         FOREIGN KEY (owner_id) REFERENCES users (id)
         ON DELETE RESTRICT ON UPDATE RESTRICT

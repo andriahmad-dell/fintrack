@@ -361,7 +361,9 @@ require an explicit scope decision.
 
 ## Required Consistency Rules
 
-- Monetary values use exact decimal arithmetic and a defined IDR rounding rule.
+- Monetary values use exact decimal arithmetic; percentage calculations round
+  to the nearest whole rupiah, with exact half-rupiah ties rounded away from
+  zero. Money inputs and intermediate values are never converted to floats.
 - IDR monetary values use `DECIMAL(20,0)` storage and positive whole-rupiah
   magnitudes; income/expense/transfer direction determines signed balance
   effects. Calendar dates use MySQL `DATE` values; month identifiers use

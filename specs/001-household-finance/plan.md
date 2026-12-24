@@ -42,8 +42,10 @@ migration is not an application importer. Workbook parsing belongs only to the
 external private seed-preparation process and is not an application dependency.
 
 **Storage**: Local PHP `pdo_mysql`, the MySQL 8.4.3 client, and a read-only TCP
-connection to the local MySQL 8.4.3 test schema are verified. Hostinger's
-engine/version and extensions remain **NEEDS CLARIFICATION**.
+connection to the local MySQL 8.4.3 test schema are verified. MariaDB 12.3.4
+and an empty production schema were reported from Hostinger preflight; schema
+and migration compatibility still require a staging check. Hostinger's PHP
+web runtime and extensions remain **NEEDS CLARIFICATION**.
 
 **Testing**: Automated unit, integration, authorization, financial calculation,
 synthetic SQL-seed idempotency/cutover/reconciliation/dashboard, payslip

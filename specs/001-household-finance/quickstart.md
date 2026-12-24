@@ -6,8 +6,11 @@
   the MySQL 8.4.3 `fintrackdev` schema are verified. The connection probe does
   not prove that the T009 migration was applied and does not replace synthetic
   migration, seed-idempotency, or cutover checks.
-- Hostinger versions and plan capabilities remain unverified; do not deploy or
-  choose Hostinger-specific dependencies until they are confirmed.
+- Hostinger preflight reported MariaDB 12.3.4 and an empty production schema;
+  production was not accessed during this validation. Verify schema and
+  migration compatibility on staging. Hostinger's PHP web runtime and plan
+  capabilities remain unverified; do not deploy or choose Hostinger-specific
+  dependencies until confirmed.
 - Keep FinTrack in `C:\fintrack`. Use a loopback-only PHP built-in server on a
   non-80 port; do not change Laragon's shared Apache settings, JEDA, or its
   database.

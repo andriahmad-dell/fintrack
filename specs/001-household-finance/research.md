@@ -22,10 +22,48 @@ local web development, use PHP's built-in server bound only to loopback on a
 non-80 port. Do not copy or expose FinTrack under the shared web root. No
 production database was accessed.
 
-Hostinger PHP/MySQL versions, extensions, resource limits, and plan capabilities
-remain unverified. Hostinger-specific dependencies and deployment choices stay
-blocked rather than assumed. Local facts do not establish production
-compatibility.
+## Local MySQL Foundation Verification
+
+The dedicated test connection was verified over loopback to the Laragon
+MySQL 8.4.3 server as `fintrack_test@localhost`, selecting the disposable
+`fintrack_t009_test` schema. Its grants were schema-scoped and had no
+`WITH GRANT OPTION`; the schema was empty before migration. The pre-existing
+grant and partial contents of `fintrack_test` were left intact.
+
+Repository history places `001_initial_schema.sql` on `add-spec-kit`, not
+`origin/main`; repository search found no application migration runner. The
+only observed application was the local test attempt below. A prior
+owner-reported Hostinger preflight found an empty production schema; no shared
+environment was accessed for this verification.
+
+An initial application attempt stopped with SQLSTATE `42000` while creating
+`monthly_budgets`: `year_month` is reserved in MySQL 8.4.3
+(`INFORMATION_SCHEMA.KEYWORDS` reports `YEAR_MONTH` as reserved). The
+migration was corrected to quote that identifier in its column and index
+definitions without changing the column name. DDL before the failure remains
+installed in `fintrack_test`: `users` and `accounts`, both verified as InnoDB
+with their declared indexes and owner foreign key. No tables were dropped or
+reset there. The corrected migration then ran from scratch in
+`fintrack_t009_test`: all 9 tables are InnoDB, all 36 declared indexes match
+their names, column order, and uniqueness, and all 16 foreign keys match their
+columns, targets, and rules. The one additional index is the InnoDB
+foreign-key-support index. The partial `fintrack_test` was not changed.
+
+The opt-in real-MySQL transaction check passed against the fully migrated
+`fintrack_t009_test` schema: a committed synthetic row was visible on a fresh
+connection, an intentional exception propagated and its row was absent on a
+fresh connection, and only the generated fixture rows were cleaned up.
+PHPUnit passed with 31 tests and 74 assertions. Hostinger web-runtime and
+staging MariaDB checks remain separate gates.
+
+The project owner reported a Hostinger preflight observation of MariaDB 12.3.4
+and no tables in the production database. This implementation pass did not
+access that database. The observed engine version does not establish schema or
+migration compatibility: verify MariaDB compatibility on staging as a separate
+gate. Hostinger's PHP web runtime, extensions, resource limits, and plan
+capabilities remain unverified. The local PHP 8.3 CLI with `pdo_mysql` does not
+establish web-runtime compatibility. Hostinger-specific dependencies and
+deployment choices stay blocked rather than assumed.
 
 ## Decision: PHP/MySQL web application without an assumed framework
 
@@ -227,8 +265,11 @@ The following facts are intentionally unresolved until the project owner
 verifies them:
 
 - Exact PHP version on Hostinger; local PHP CLI version is verified as 8.3.36.
-- Hostinger MySQL version and required extensions; local 8.4.3 server
-  connectivity is confirmed by a read-only query.
+- MariaDB schema/migration compatibility on staging; MariaDB 12.3.4 and an
+  empty production schema were reported from preflight, but production was not
+  accessed during implementation.
+- Hostinger web PHP runtime and required extensions; local CLI PHP 8.3.36 and
+  `pdo_mysql` do not verify the web runtime.
 - Hostinger plan resource limits and supported deployment mechanism.
 - PHPUnit 11.5 is selected as a development-only test runner and is compatible
   with verified local PHP 8.3.36. Hostinger PHP compatibility remains
