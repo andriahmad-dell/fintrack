@@ -131,7 +131,9 @@ then verify component preservation and mismatch review.
    supplied and preserves their meaning.
 2. **Given** component values and take-home pay are both entered, **When** their
    calculated relationship does not match, **Then** the application flags the
-   mismatch for review without changing either value.
+   mismatch for review without changing either value. The comparison uses the
+   signed sum of supplied non-take-home components against the salary summary
+   amount; component amounts are never changed to force a match.
 3. **Given** a salary has zero or variable pay, **When** the user enters zero,
    positive, or negative adjustment components where supported, **Then** the
    application saves the values and explains any validation restriction.

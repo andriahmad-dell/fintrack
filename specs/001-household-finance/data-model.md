@@ -91,6 +91,10 @@ placed in URLs or routine logs.
   deductions, and take-home pay.
 - Validation: component values may be zero or signed where supported; a
   mismatch between components and take-home pay is flagged, not corrected.
+  Reconciliation sums every supplied component other than `take_home_pay`
+  using its signed amount and compares that total with `IncomeRecord.amount`.
+  It does not infer signs, alter values, or claim a mismatch when no
+  non-take-home component was supplied.
 
 ### Account
 

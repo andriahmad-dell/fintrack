@@ -39,7 +39,10 @@ The implemented shared shell uses plain CSS and vanilla JavaScript without a
 build pipeline; preserve that stack. No pre-existing PHP application source or
 front-end stack existed at project start. The initial SQL migration is not an
 application importer. Workbook parsing belongs only to the external private
-seed-preparation process and is not an application dependency.
+seed-preparation process and is not an application dependency. Salary
+reconciliation sums supplied non-take-home components as signed IDR values
+and compares that total with the salary summary amount; it flags differences
+without changing either value.
 
 **Storage**: Local PHP `pdo_mysql`, the MySQL 8.4.3 client, and a read-only TCP
 connection to the local MySQL 8.4.3 test schema are verified. MariaDB 12.3.4

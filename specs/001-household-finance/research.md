@@ -203,6 +203,18 @@ the smallest supported IDR unit. Any rounding behavior must be tested.
 - Floating-point storage/calculation: rejected by the constitution.
 - Currency conversion: rejected; only IDR is in scope.
 
+## Decision: Compare salary take-home with signed component totals
+
+**Decision**: At the user's confirmation on 2026-12-25, calculate the total
+from every supplied non-take-home salary component using its signed IDR amount
+and compare it with the salary summary amount. Flag a difference for review;
+never change either value. If no non-take-home component is supplied, the
+sum-based comparison is unavailable.
+
+**Rationale**: Component signs remain as entered, avoiding an inferred
+earnings/deduction classification. The user-approved rule provides a
+deterministic comparison while preserving variable component values.
+
 ## Decision: Preserve period bases instead of deriving one date
 
 **Rationale**: Due date, payment date, earning period, received date, and

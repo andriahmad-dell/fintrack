@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 use FinTrack\Domain\Finance\BudgetService;
 use FinTrack\Domain\Finance\BillService;
+use FinTrack\Domain\Finance\SalaryService;
 use FinTrack\Http\Controllers\BillController;
 use FinTrack\Http\Controllers\BudgetController;
+use FinTrack\Http\Controllers\SalaryController;
 use FinTrack\Http\Middleware\AuthMiddleware;
 use FinTrack\Http\Middleware\SecurityMiddleware;
 use FinTrack\Http\Router;
 use FinTrack\Persistence\BudgetRepository;
 use FinTrack\Persistence\BillRepository;
 use FinTrack\Persistence\Database;
+use FinTrack\Persistence\SalaryRepository;
 use FinTrack\Support\ErrorHandler;
 use FinTrack\Support\HttpException;
 
@@ -58,9 +61,13 @@ try {
     $billRepository = new BillRepository($database);
     $billService = new BillService($billRepository);
     $billController = new BillController($billService, $authMiddleware);
+    $salaryRepository = new SalaryRepository($database);
+    $salaryService = new SalaryService($salaryRepository);
+    $salaryController = new SalaryController($salaryService, $authMiddleware);
     $router = new Router($errorHandler, $securityMiddleware);
     $controller->registerRoutes($router);
     $billController->registerRoutes($router);
+    $salaryController->registerRoutes($router);
     $response = $router->dispatch(
         $method,
         (string) ($_SERVER['REQUEST_URI'] ?? '/'),

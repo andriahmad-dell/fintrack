@@ -47,7 +47,9 @@
 
 3. Enter variable salary components and take-home pay.
    - Verify component records remain linked to the summary.
-   - Verify mismatches are flagged without changing either value.
+   - Verify the signed sum of supplied non-take-home components is compared
+     with the summary amount and mismatches are flagged without changing either
+     value.
 
 4. Add rental and custom income.
    - Verify source, earning period, and received date remain visible.

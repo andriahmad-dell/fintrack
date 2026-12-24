@@ -62,8 +62,15 @@ Bill payment summaries reference, but never count, a second cash movement.
 
 ## Income and Accounts
 
-- `POST /income` creates salary or other income.
+- `GET /salary?earning_period=YYYY-MM` reviews salary records and components
+  for the selected earning period.
+- `POST /income` creates a salary summary with exact IDR amount and period
+  metadata; an optional `components` list can be saved atomically with it.
 - `POST /income/{id}/components` adds salary components.
+- Salary reconciliation sums supplied non-take-home component amounts as
+  signed and compares the result with the salary summary amount. Any mismatch
+  is flagged for review; neither value is changed. With no non-take-home
+  components, the sum-based comparison is unavailable.
 - `POST /accounts` creates a bank, cash, card, or digital-wallet account.
 - `POST /accounts/{id}/snapshots` adds a dated balance snapshot.
 - `POST /transactions` creates income, expense, transfer, or card payment.

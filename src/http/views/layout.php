@@ -18,6 +18,7 @@ $navigationItems = [
     'dashboard' => ['label' => 'Dashboard', 'href' => '/dashboard'],
     'budgets' => ['label' => 'Budgets', 'href' => '/budgets'],
     'bills' => ['label' => 'Bills', 'href' => '/bills'],
+    'income' => ['label' => 'Income', 'href' => '/salary'],
     'activity' => ['label' => 'Activity', 'href' => '/activity'],
     'payslips' => ['label' => 'Payslips', 'href' => '/payslips'],
     'consumption' => ['label' => 'Consumption', 'href' => '/consumption'],

@@ -229,13 +229,13 @@ later month, and verify due/payment period separation.
 **Independent Test**: Enter variable components and take-home pay, then verify
 the link and mismatch review.
 
-- [ ] T045 [P] [US3] Unit-test salary component validation and mismatch detection
+- [X] T045 [P] [US3] Unit-test salary component validation and mismatch detection
   in `tests/unit/finance/SalaryComponentTest.php`
-- [ ] T046 [P] [US3] Contract-test salary and component endpoints in
+- [X] T046 [P] [US3] Contract-test salary and component endpoints in
   `tests/contract/SalaryContractTest.php`
-- [ ] T047 [P] [US3] Integration-test variable salary and mismatch review in
+- [X] T047 [P] [US3] Integration-test variable salary and mismatch review in
   `tests/integration/SalaryWorkflowTest.php`
-- [ ] T048 [US3] Implement `IncomeRecord` constraints from data-model.md:
+- [X] T048 [US3] Implement `IncomeRecord` constraints from data-model.md:
   `IncomeRecord.id`, `IncomeRecord.owner_id`, `IncomeRecord.income_type`,
   `IncomeRecord.source_id`,
   `IncomeRecord.amount`, `IncomeRecord.earning_period`,
@@ -244,7 +244,7 @@ the link and mismatch review.
   `IncomeRecord.fiscal_quarter`, `IncomeRecord.transaction_id`,
   `IncomeRecord.seed_source_key`, and `IncomeRecord.seed_payload_hash` in
   `src/domain/finance/IncomeRecord.php`
-- [ ] T049 [US3] Implement `SalaryComponent` constraints from data-model.md:
+- [X] T049 [US3] Implement `SalaryComponent` constraints from data-model.md:
   `SalaryComponent.id`, `SalaryComponent.owner_id`,
   `SalaryComponent.component_type`,
   `SalaryComponent.amount`,
@@ -252,13 +252,13 @@ the link and mismatch review.
   `SalaryComponent.seed_source_key`, and
   `SalaryComponent.seed_payload_hash` in
   `src/domain/finance/SalaryComponent.php`
-- [ ] T050 [US3] Implement salary summary/component service and mismatch review
+- [X] T050 [US3] Implement salary summary/component service and mismatch review
   in `src/domain/finance/SalaryService.php`
-- [ ] T051 [US3] Implement salary controller routes in
+- [X] T051 [US3] Implement salary controller routes in
   `src/http/controllers/SalaryController.php`
-- [ ] T052 [US3] Add salary component entry and mismatch views in
+- [X] T052 [US3] Add salary component entry and mismatch views in
   `src/http/views/salary.php`
-- [ ] T053 [US3] Add salary and component persistence in
+- [X] T053 [US3] Add salary and component persistence in
   `src/persistence/SalaryRepository.php`
 
 **Checkpoint**: User Story 3 is independently functional and testable.

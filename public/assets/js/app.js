@@ -444,4 +444,112 @@
             }
         });
     });
+
+    document.querySelectorAll('[data-salary-json-form]').forEach((form) => {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+
+        const globalError = form.querySelector('[data-salary-global-error]');
+        const status = form.querySelector('.status-message');
+
+        if (!(globalError instanceof HTMLElement) || !(status instanceof HTMLElement)) {
+            throw new Error('The salary form controls are incomplete.');
+        }
+
+        const clearErrors = () => {
+            globalError.hidden = true;
+            globalError.textContent = '';
+            form.querySelectorAll('[data-salary-error]').forEach((error) => {
+                if (error instanceof HTMLElement) {
+                    error.hidden = true;
+                    error.textContent = '';
+                }
+            });
+            form.querySelectorAll('[aria-invalid="true"]').forEach((control) => {
+                control.removeAttribute('aria-invalid');
+            });
+        };
+
+        const showError = (field, message) => {
+            const error = Array.from(form.querySelectorAll('[data-salary-error]'))
+                .find((candidate) => candidate instanceof HTMLElement && candidate.dataset.salaryError === field);
+            const namedControl = form.elements.namedItem(field);
+            const control = namedControl instanceof RadioNodeList ? namedControl.item(0) : namedControl;
+
+            if (error instanceof HTMLElement) {
+                error.textContent = `Error: ${message}`;
+                error.hidden = false;
+
+                if (control instanceof HTMLElement) {
+                    control.setAttribute('aria-invalid', 'true');
+                    control.focus();
+                } else {
+                    error.focus();
+                }
+
+                return;
+            }
+
+            globalError.textContent = `Error: ${message}`;
+            globalError.hidden = false;
+            globalError.focus();
+        };
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            clearErrors();
+            status.textContent = 'Saving salary record...';
+            const submitButton = form.querySelector('button[type="submit"]');
+            const payload = Object.fromEntries(new FormData(form).entries());
+            const csrfToken = payload._csrf;
+            delete payload._csrf;
+            delete payload.csrf_token;
+
+            if (submitButton instanceof HTMLButtonElement) {
+                submitButton.disabled = true;
+            }
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': typeof csrfToken === 'string' ? csrfToken : '',
+                    },
+                    body: JSON.stringify(payload),
+                });
+                let result;
+
+                try {
+                    result = await response.json();
+                } catch {
+                    throw new Error('The server returned an unreadable response.');
+                }
+
+                if (!response.ok) {
+                    showError(
+                        result.error?.field ?? 'request',
+                        result.error?.message ?? 'The salary record could not be saved.'
+                    );
+                    status.textContent = '';
+                    return;
+                }
+
+                status.textContent = 'Saved. Refreshing salary records...';
+                window.location.assign(response.headers.get('Location') ?? window.location.href);
+            } catch {
+                globalError.textContent = 'Error: The salary record could not be saved. Check your connection and try again.';
+                globalError.hidden = false;
+                globalError.focus();
+                status.textContent = '';
+            } finally {
+                if (submitButton instanceof HTMLButtonElement) {
+                    submitButton.disabled = false;
+                }
+            }
+        });
+    });
 })();
