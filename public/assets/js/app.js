@@ -1,0 +1,447 @@
+(() => {
+    const navigationToggle = document.querySelector('[data-nav-toggle]');
+    const primaryNavigation = document.getElementById('primary-navigation');
+
+    if (!(navigationToggle instanceof HTMLButtonElement) || !(primaryNavigation instanceof HTMLElement)) {
+        throw new Error('The shared navigation controls are missing.');
+    }
+
+    document.documentElement.classList.add('js');
+
+    const setNavigationOpen = (isOpen, restoreFocus = false) => {
+        navigationToggle.setAttribute('aria-expanded', String(isOpen));
+        navigationToggle.setAttribute(
+            'aria-label',
+            isOpen ? 'Close navigation menu' : 'Open navigation menu'
+        );
+        primaryNavigation.classList.toggle('is-open', isOpen);
+
+        if (restoreFocus) {
+            navigationToggle.focus();
+        }
+    };
+
+    navigationToggle.addEventListener('click', () => {
+        const isExpanded = navigationToggle.getAttribute('aria-expanded') === 'true';
+        setNavigationOpen(!isExpanded);
+    });
+
+    primaryNavigation.addEventListener('click', (event) => {
+        if (event.target instanceof Element && event.target.closest('a')) {
+            setNavigationOpen(false);
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && navigationToggle.getAttribute('aria-expanded') === 'true') {
+            setNavigationOpen(false, true);
+        }
+    });
+
+    const previewAction = document.querySelector('[data-preview-action]');
+    const previewStatus = document.getElementById('preview-status');
+
+    if (previewAction instanceof HTMLButtonElement && previewStatus instanceof HTMLElement) {
+        previewAction.addEventListener('click', () => {
+            previewStatus.textContent = 'Preview only. No information was saved.';
+        });
+    }
+
+    const budgetForm = document.querySelector('[data-budget-form]');
+
+    if (budgetForm instanceof HTMLFormElement) {
+        const lineItems = budgetForm.querySelector('[data-budget-line-items]');
+        const lineTemplate = document.getElementById('budget-line-template');
+        const addLineButton = budgetForm.querySelector('[data-add-budget-line]');
+        const status = document.getElementById('budget-status');
+        const globalError = budgetForm.querySelector('[data-budget-global-error]');
+        const monthError = document.querySelector('[data-month-error]');
+        const monthInput = document.getElementById('budget-month');
+
+        if (
+            !(lineItems instanceof HTMLElement)
+            || !(lineTemplate instanceof HTMLTemplateElement)
+            || !(addLineButton instanceof HTMLButtonElement)
+            || !(status instanceof HTMLElement)
+            || !(globalError instanceof HTMLElement)
+            || !(monthError instanceof HTMLElement)
+            || !(monthInput instanceof HTMLInputElement)
+        ) {
+            throw new Error('The budget form controls are incomplete.');
+        }
+
+        let nextLineIndex = Array.from(lineItems.querySelectorAll('[data-line-index]'))
+            .reduce((nextIndex, row) => Math.max(nextIndex, Number(row.getAttribute('data-line-index')) + 1), 0);
+
+        const clearErrors = () => {
+            globalError.hidden = true;
+            globalError.textContent = '';
+            monthError.hidden = true;
+            monthError.textContent = '';
+            monthInput.removeAttribute('aria-invalid');
+
+            lineItems.querySelectorAll('[data-field-error]').forEach((error) => {
+                if (!(error instanceof HTMLElement)) {
+                    return;
+                }
+
+                error.hidden = true;
+                error.textContent = '';
+            });
+            lineItems.querySelectorAll('[aria-invalid="true"]').forEach((input) => {
+                input.removeAttribute('aria-invalid');
+            });
+        };
+
+        const showError = (field, message) => {
+            if (field === 'year_month') {
+                monthError.textContent = `Error: ${message}`;
+                monthError.hidden = false;
+                monthInput.setAttribute('aria-invalid', 'true');
+                monthInput.focus();
+                return;
+            }
+
+            const match = /^line_items\.(\d+)\.(name|category|planned_amount)$/.exec(field);
+
+            if (match) {
+                const errorField = field;
+                const error = lineItems.querySelector(`[data-field-error="${errorField}"]`);
+                const row = lineItems.querySelector(`[data-line-index="${match[1]}"]`);
+                const input = row instanceof HTMLElement
+                    ? row.querySelector(
+                        match[2] === 'name'
+                            ? '[data-line-name]'
+                            : match[2] === 'category'
+                                ? '[data-line-category]'
+                                : '[data-line-planned]'
+                    )
+                    : null;
+
+                if (error instanceof HTMLElement && input instanceof HTMLInputElement) {
+                    error.textContent = `Error: ${message}`;
+                    error.hidden = false;
+                    input.setAttribute('aria-invalid', 'true');
+                    input.focus();
+                    return;
+                }
+            }
+
+            globalError.textContent = `Error: ${message}`;
+            globalError.hidden = false;
+            globalError.focus();
+        };
+
+        const appendLineItem = () => {
+            const index = nextLineIndex;
+            nextLineIndex += 1;
+            const fragment = lineTemplate.content.cloneNode(true);
+            const row = fragment.querySelector('[data-budget-line]');
+
+            if (!(row instanceof HTMLFieldSetElement)) {
+                throw new Error('The budget line item template is invalid.');
+            }
+
+            row.setAttribute('data-line-index', String(index));
+            const fields = [
+                ['name', '[data-line-name]', '[data-line-name-label]'],
+                ['category', '[data-line-category]', '[data-line-category-label]'],
+                ['planned_amount', '[data-line-planned]', '[data-line-planned-label]'],
+            ];
+
+            fields.forEach(([name, selector, labelSelector]) => {
+                const input = row.querySelector(selector);
+                const label = row.querySelector(labelSelector);
+                const id = `budget-line-${index}-${name}`;
+
+                if (!(input instanceof HTMLInputElement) || !(label instanceof HTMLLabelElement)) {
+                    throw new Error('The budget line item template is incomplete.');
+                }
+
+                input.id = id;
+                input.name = `line_items[${index}][${name}]`;
+                input.setAttribute('aria-describedby', `${id}-error`);
+                label.htmlFor = id;
+            });
+
+            const errors = row.querySelectorAll('[data-field-error]');
+            ['name', 'category', 'planned_amount'].forEach((field, fieldIndex) => {
+                const error = errors[fieldIndex];
+
+                if (error instanceof HTMLElement) {
+                    error.id = `budget-line-${index}-${field}-error`;
+                    error.setAttribute('data-field-error', `line_items.${index}.${field}`);
+
+                    const input = row.querySelector(
+                        field === 'name'
+                            ? '[data-line-name]'
+                            : field === 'category'
+                                ? '[data-line-category]'
+                                : '[data-line-planned]'
+                    );
+
+                    if (input instanceof HTMLInputElement) {
+                        input.setAttribute('aria-describedby', error.id);
+                    }
+                }
+            });
+
+            const plannedInput = row.querySelector('[data-line-planned]');
+            const plannedHelp = row.querySelector('.field-help');
+            const plannedError = errors[2];
+
+            if (
+                plannedInput instanceof HTMLInputElement
+                && plannedHelp instanceof HTMLElement
+                && plannedError instanceof HTMLElement
+            ) {
+                plannedHelp.id = `budget-line-${index}-planned_amount-help`;
+                plannedInput.setAttribute('aria-describedby', `${plannedHelp.id} ${plannedError.id}`);
+            }
+
+            const legend = row.querySelector('legend');
+
+            if (legend instanceof HTMLElement) {
+                legend.textContent = `Line item ${index + 1}`;
+            }
+
+            lineItems.append(fragment);
+            const firstInput = lineItems.querySelector(
+                `[data-line-index="${index}"] [data-line-name]`
+            );
+
+            if (firstInput instanceof HTMLInputElement) {
+                firstInput.focus();
+            }
+        };
+
+        addLineButton.addEventListener('click', appendLineItem);
+
+        lineItems.addEventListener('click', (event) => {
+            if (!(event.target instanceof Element)) {
+                return;
+            }
+
+            const removeButton = event.target.closest('[data-remove-budget-line]');
+            const row = removeButton?.closest('[data-budget-line]');
+
+            if (!(removeButton instanceof HTMLButtonElement) || !(row instanceof HTMLElement)) {
+                return;
+            }
+
+            if (lineItems.querySelectorAll('[data-budget-line]').length <= 1) {
+                showError('line_items', 'Keep at least one line item.');
+                return;
+            }
+
+            const previousRow = row.previousElementSibling;
+            const nextRow = row.nextElementSibling;
+            row.remove();
+            const focusTarget = previousRow?.querySelector('[data-line-name]')
+                ?? nextRow?.querySelector('[data-line-name]')
+                ?? addLineButton;
+
+            if (focusTarget instanceof HTMLElement) {
+                focusTarget.focus();
+            }
+        });
+
+        budgetForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            clearErrors();
+            status.textContent = 'Saving budget...';
+            const submitButton = budgetForm.querySelector('button[type="submit"]');
+
+            if (submitButton instanceof HTMLButtonElement) {
+                submitButton.disabled = true;
+            }
+
+            const items = Array.from(lineItems.querySelectorAll('[data-budget-line]')).map((row, index) => {
+                const item = {};
+                const idInput = row.querySelector('[data-line-item-id]');
+                const nameInput = row.querySelector('[data-line-name]');
+                const categoryInput = row.querySelector('[data-line-category]');
+                const plannedInput = row.querySelector('[data-line-planned]');
+
+                row.setAttribute('data-line-index', String(index));
+                ['name', 'category', 'planned_amount'].forEach((field) => {
+                    const error = row.querySelector(
+                        field === 'name'
+                            ? '[data-line-name] ~ [data-field-error]'
+                            : field === 'category'
+                                ? '[data-line-category] ~ [data-field-error]'
+                                : '[data-line-planned] ~ [data-field-error]'
+                    );
+
+                    if (error instanceof HTMLElement) {
+                        error.setAttribute('data-field-error', `line_items.${index}.${field}`);
+                    }
+                });
+
+                if (idInput instanceof HTMLInputElement) {
+                    item.id = idInput.value;
+                }
+
+                item.name = nameInput instanceof HTMLInputElement ? nameInput.value : '';
+                item.category = categoryInput instanceof HTMLInputElement ? categoryInput.value : '';
+                item.planned_amount = plannedInput instanceof HTMLInputElement ? plannedInput.value : '';
+
+                return item;
+            });
+            const method = budgetForm.dataset.httpMethod;
+            const monthField = budgetForm.elements.namedItem('year_month');
+            const payload = { line_items: items };
+
+            if (method === 'POST') {
+                payload.year_month = monthField instanceof HTMLInputElement
+                    ? monthField.value
+                    : budgetForm.dataset.budgetMonth;
+            }
+
+            fetch(budgetForm.action, {
+                method,
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': budgetForm.elements.namedItem('_csrf')?.value ?? '',
+                },
+                body: JSON.stringify(payload),
+            })
+                .then(async (response) => {
+                    let result;
+
+                    try {
+                        result = await response.json();
+                    } catch {
+                        throw new Error('The server returned an unreadable response.');
+                    }
+
+                    if (!response.ok) {
+                        showError(result.error?.field ?? 'request', result.error?.message ?? 'The budget could not be saved.');
+                        status.textContent = '';
+                        return;
+                    }
+
+                    const savedMonth = result.budget?.year_month ?? budgetForm.dataset.budgetMonth;
+                    window.location.assign(`/budgets?year_month=${encodeURIComponent(savedMonth)}`);
+                })
+                .catch(() => {
+                    globalError.textContent = 'Error: The budget could not be saved. Check your connection and try again.';
+                    globalError.hidden = false;
+                    globalError.focus();
+                    status.textContent = '';
+                })
+                .finally(() => {
+                    if (submitButton instanceof HTMLButtonElement) {
+                        submitButton.disabled = false;
+                    }
+                });
+        });
+    }
+
+    document.querySelectorAll('[data-bill-json-form]').forEach((form) => {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+
+        const globalError = form.querySelector('[data-bill-global-error]');
+        const status = form.querySelector('.status-message');
+
+        if (!(globalError instanceof HTMLElement) || !(status instanceof HTMLElement)) {
+            throw new Error('The bill form controls are incomplete.');
+        }
+
+        const clearErrors = () => {
+            globalError.hidden = true;
+            globalError.textContent = '';
+            form.querySelectorAll('[data-bill-error]').forEach((error) => {
+                if (error instanceof HTMLElement) {
+                    error.hidden = true;
+                    error.textContent = '';
+                }
+            });
+            form.querySelectorAll('[aria-invalid="true"]').forEach((control) => {
+                control.removeAttribute('aria-invalid');
+            });
+        };
+
+        const showError = (field, message) => {
+            const error = Array.from(form.querySelectorAll('[data-bill-error]'))
+                .find((candidate) => candidate instanceof HTMLElement && candidate.dataset.billError === field);
+            const namedControl = form.elements.namedItem(field);
+            const control = namedControl instanceof RadioNodeList ? namedControl.item(0) : namedControl;
+
+            if (error instanceof HTMLElement) {
+                error.textContent = `Error: ${message}`;
+                error.hidden = false;
+
+                if (control instanceof HTMLElement) {
+                    control.setAttribute('aria-invalid', 'true');
+                    control.focus();
+                } else {
+                    error.focus();
+                }
+
+                return;
+            }
+
+            globalError.textContent = `Error: ${message}`;
+            globalError.hidden = false;
+            globalError.focus();
+        };
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            clearErrors();
+            status.textContent = 'Saving bill...';
+            const submitButton = form.querySelector('button[type="submit"]');
+            const payload = Object.fromEntries(new FormData(form).entries());
+            const csrfToken = payload._csrf;
+            delete payload._csrf;
+            delete payload.csrf_token;
+
+            if (submitButton instanceof HTMLButtonElement) {
+                submitButton.disabled = true;
+            }
+
+            try {
+                const response = await fetch(form.action, {
+                    method: form.dataset.httpMethod ?? 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': typeof csrfToken === 'string' ? csrfToken : '',
+                    },
+                    body: JSON.stringify(payload),
+                });
+                let result;
+
+                try {
+                    result = await response.json();
+                } catch {
+                    throw new Error('The server returned an unreadable response.');
+                }
+
+                if (!response.ok) {
+                    showError(result.error?.field ?? 'request', result.error?.message ?? 'The bill could not be saved.');
+                    status.textContent = '';
+                    return;
+                }
+
+                status.textContent = 'Saved. Refreshing bill records...';
+                window.location.assign(response.headers.get('Location') ?? window.location.href);
+            } catch {
+                globalError.textContent = 'Error: The bill could not be saved. Check your connection and try again.';
+                globalError.hidden = false;
+                globalError.focus();
+                status.textContent = '';
+            } finally {
+                if (submitButton instanceof HTMLButtonElement) {
+                    submitButton.disabled = false;
+                }
+            }
+        });
+    });
+})();

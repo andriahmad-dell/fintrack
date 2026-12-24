@@ -35,11 +35,11 @@ PHPUnit 11.5 is selected as a development-only test runner and is compatible
 with local PHP 8.3.36; Hostinger PHP compatibility remains **NEEDS
 CLARIFICATION**, and PHPUnit is not a production dependency. Any PDF/text/OCR
 dependency remains **NEEDS CLARIFICATION** pending explicit privacy decisions.
-Inspect application assets before UI work and preserve an existing
-CSS/JavaScript stack where practical. No pre-existing PHP application source,
-front-end stack, or manifest was found in the checkout; the initial SQL
-migration is not an application importer. Workbook parsing belongs only to the
-external private seed-preparation process and is not an application dependency.
+The implemented shared shell uses plain CSS and vanilla JavaScript without a
+build pipeline; preserve that stack. No pre-existing PHP application source or
+front-end stack existed at project start. The initial SQL migration is not an
+application importer. Workbook parsing belongs only to the external private
+seed-preparation process and is not an application dependency.
 
 **Storage**: Local PHP `pdo_mysql`, the MySQL 8.4.3 client, and a read-only TCP
 connection to the local MySQL 8.4.3 test schema are verified. MariaDB 12.3.4
@@ -146,6 +146,9 @@ src/
 ├── config/
 ├── domain/
 │   ├── finance/
+│   │   ├── Bill.php
+│   │   ├── BillSeries.php
+│   │   └── BillService.php
 │   ├── consumption/
 │   ├── payslips/
 │   ├── rentals/
@@ -153,16 +156,20 @@ src/
 │   └── zakat/
 ├── http/
 │   ├── controllers/
+│   │   └── BillController.php
 │   ├── middleware/
 │   └── views/
-│   │   ├── profile/
-│   │   ├── accounts/
-│   │   ├── consumption/
-│   │   ├── payslips/
-│   │   └── rentals/
+│       ├── bills.php
+│       ├── profile/
+│       ├── accounts/
+│       ├── consumption/
+│       ├── payslips/
+│       └── rentals/
 ├── persistence/
+│   ├── BillRepository.php
 │   └── migrations/
-│       └── 001_initial_schema.sql
+│       ├── 001_initial_schema.sql
+│       └── 003_bills.sql
 └── support/
 
 public/
@@ -174,8 +181,13 @@ public/
 
 tests/
 ├── unit/
+│   └── finance/
+│       ├── BillTest.php
+│       └── BillSeriesTest.php
 ├── integration/
+│   └── BillWorkflowTest.php
 ├── contract/
+│   └── BillContractTest.php
 ├── security/
 └── fixtures/
     └── seeds/  # synthetic fixtures only
@@ -187,8 +199,8 @@ built-in server bound to loopback on a non-80 port so Apache's shared
 configuration and JEDA remain unchanged. This preserves a simple first
 release and keeps financial rules testable without selecting a framework.
 Inspect and reuse existing CSS/JavaScript assets and conventions where
-practical; the current repository snapshot contains no such assets or manifest,
-so any new approach remains a documented planning choice. Separate domain areas
+practical; the implemented shell uses the existing plain CSS and vanilla
+JavaScript assets without a build pipeline. Separate domain areas
 will own payslip review, consumption, and rental records while linking each
 monetary movement to one canonical income/expense/transaction record for
 reporting. The external seed writes directly to the canonical schema and
@@ -204,6 +216,15 @@ confirmed end-of-day cutover snapshot sets `Account.opening_balance` and
 change the live post-cutover balance. Synthetic-only local checks prove
 idempotency and reconciliation; the real seed and reconciliation report remain
 outside Git, fixtures, CI logs, and web-accessible paths.
+
+Bill recurrence uses an owner-scoped `BillSeries` and separate dated `Bill`
+occurrences. Monthly, quarterly, and yearly occurrences are created only by an
+explicit per-occurrence approval; no background scheduler is assumed. An
+expected due date and a unique series/due-date constraint make retries safe.
+Advancement clamps missing month days while retaining the series' original
+anchor day. Editing `next_due_date` overrides only the next occurrence and
+does not reset that anchor. Migration `003_bills.sql` depends directly on the
+verified `001_initial_schema.sql`; no lower-numbered migration is assumed.
 
 ## Complexity Tracking
 

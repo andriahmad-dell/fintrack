@@ -24,7 +24,8 @@ production database was accessed.
 
 ## Local MySQL Foundation Verification
 
-The dedicated test connection was verified over loopback to the Laragon
+During the initial T009 verification, the dedicated test connection was
+verified over loopback to the Laragon
 MySQL 8.4.3 server as `fintrack_test@localhost`, selecting the disposable
 `fintrack_t009_test` schema. Its grants were schema-scoped and had no
 `WITH GRANT OPTION`; the schema was empty before migration. The pre-existing
@@ -55,6 +56,94 @@ connection, an intentional exception propagated and its row was absent on a
 fresh connection, and only the generated fixture rows were cleaned up.
 PHPUnit passed with 31 tests and 74 assertions. Hostinger web-runtime and
 staging MariaDB checks remain separate gates.
+
+## Phase 4 Local MySQL Preflight
+
+On 2026-12-25, the Phase 4 preflight connected through loopback to the local
+Laragon MySQL 8.4.3 process, selecting `fintrack_t009_test` as
+`fintrack_test@localhost`. The expected nine InnoDB base tables, 16 foreign
+keys, 37 indexes (including the InnoDB foreign-key-support index), and the
+unique owner/month budget index were present. The first `SHOW GRANTS` check
+also reported privileges on the partially migrated `fintrack_test` schema, so
+the check stopped before any writes. The owner later reported correcting the
+grant; that initial blocker was superseded by the verification below.
+
+## Phase 4 MySQL Budget Workflow Verification
+
+After the grant correction, a fresh read-only preflight verified the local
+Laragon `mysqld.exe` process, loopback configuration, MySQL 8.4.3,
+`fintrack_test@localhost`, selected schema `fintrack_t009_test`, and no active
+roles. `SHOW GRANTS` showed only global `USAGE` and `ALL PRIVILEGES` on
+`fintrack_t009_test`; the partial `fintrack_test` schema was not accessed.
+Before test writes, the target contained exactly nine expected InnoDB tables,
+16 foreign keys, 37 indexes, and the unique `(owner_id, year_month)` budget
+index; every table was empty. No migration or DDL was run.
+
+The focused synthetic budget workflow passed on MySQL 8.4.3: **1 test, 24
+assertions**. It verified two-owner isolation, month-specific actuals, planned
+amount updates without changing actuals, duplicate owner/month rejection,
+prior-month retention, seed provenance preservation, and denied cross-owner
+writes. An initial attempt exposed a test-fixture link to the wrong month's
+line item; the fixture was corrected and the focused test then passed. A fresh
+connection confirmed that cleanup left all nine tables empty. T031 and T036
+are verified. Hostinger web-runtime and staging MariaDB compatibility remain
+separate gates.
+
+## Phase 5 Local MySQL Bill Workflow Verification
+
+Before DDL and test writes, a read-only preflight verified loopback access to
+Laragon MySQL 8.4.3 as `fintrack_test@localhost`, selected
+`fintrack_t009_test`, no active roles, and only global `USAGE` plus privileges
+scoped to that schema with no grant option. The schema matched the nine-table
+corrected 001 baseline; every table was empty. `003_bills.sql` was inspected
+and contained no schema switch, cross-schema reference, or destructive DDL.
+It depends directly on 001 and creates only `bill_series` and `bills`.
+
+The two migration statements applied successfully. Verification found 11
+InnoDB tables, 21 foreign keys, 47 indexes, and all three bill check
+constraints. The opt-in US2 workflow and the budget regression passed together
+on the migrated schema: **2 tests, 73 assertions**. These synthetic tests
+covered recurrence approval/retries and anchor-day clamping, prior-occurrence
+preservation, two-owner denial and own-record access, masked same-owner
+accounts, cross-month settlement, one posted cash movement, duplicate
+settlement denial, and rollback after an injected post-insert failure. A fresh
+postflight connection confirmed all 11 tables were empty after cleanup; the
+migration remains installed.
+
+The focused bill unit/contract tests passed (**17 tests, 89 assertions**). The
+full PHPUnit suite, with both opt-in MySQL workflows enabled, passed (**73
+tests, 339 assertions; no skips**). Composer validation reported only the
+existing missing-license warning; configured PHP lint, formatting, and
+`git diff --check` passed.
+
+The bill entry, review, recurring-schedule, and settlement screens were
+exercised using synthetic records in VS Code integrated Chromium 150.0.7871.250
+at 375x812 and 1366x768 CSS pixels. Both viewports had no horizontal page
+scrolling; visible controls met the 44px touch-target minimum; fields had
+accessible labels and valid error-description references. Keyboard focus moved
+through the skip link, brand, mobile menu, and navigation, with visible focus.
+Synthetic one-time entry and settlement submissions completed through the UI
+fixture. No real seed or financial data was used. Hostinger web-runtime and
+staging MariaDB compatibility remain separate gates.
+
+## US1 Budget Screen Verification
+
+The budget entry and review templates were exercised through the loopback-only
+synthetic UI fixture in VS Code integrated Chromium 150.0.7871.250. At
+375x812 CSS pixels, both screens had no horizontal page scrolling and used a
+single-column layout; visible form fields and buttons met the 44px touch-target
+minimum and each visible form field had an associated label. At 1366x768, the
+review screen used two columns, had no horizontal page scrolling, and all six
+visible navigation links measured 44px high.
+
+Keyboard traversal showed visible focus and a logical order through the skip
+link, wordmark, navigation, month selection, and budget fields. The mobile menu
+opened and closed with Escape and restored focus to its toggle. A synthetic
+422 field error was announced with text, associated to the planned amount,
+marked invalid, and focused. The review view showed synthetic planned,
+transaction-derived actual, and planned-minus-actual variance values. The
+fixture and its synthetic error response persist nothing; the separate
+MySQL-backed workflow verification is recorded above.
 
 The project owner reported a Hostinger preflight observation of MariaDB 12.3.4
 and no tables in the production database. This implementation pass did not
@@ -241,12 +330,42 @@ compatible units; refundable deposits are not rental income.
   same-owner reference to an existing transaction; the reference creates no
   additional cash movement.
 
+## US10 Interface Approach
+
+Inspection found no CSS or JavaScript source/assets, front-end package
+manifest, existing server-rendered views, or approved logo asset in this
+checkout. The proposed default for US10 is a server-rendered PHP layout with
+plain CSS and vanilla JavaScript served directly from `public/assets`; this
+adds no framework or build pipeline.
+
+Until the owner approves a logo, the interface uses the text wordmark only;
+T026 and logo-dependent brand checks remain open. Brand colors and a formal
+accessibility standard also remain unapproved. Any palette used for this shell
+is provisional, not the official FinTrack brand, and accessibility claims are
+limited to tested behaviors rather than a named conformance standard. The
+responsive test viewports remain 375x812 and 1366x768 CSS pixels.
+
+Rendered browser verification used the VS Code integrated Chromium 150 browser
+against the loopback-only synthetic entry/review fixture. At 375x812 CSS
+pixels, the page had no horizontal overflow, the content used one column, the
+menu opened and closed with Escape, all five revealed navigation links were
+44px high, and form controls were at least 44px high. At 1366x768, the page had
+no horizontal overflow, the content used two columns, and all visible
+interactive targets were at least 44px high. Keyboard traversal exposed a
+visible focus outline and followed skip link, wordmark, navigation, then form
+controls; the mobile menu returned focus to its toggle on Escape. The
+field-associated error appeared as an alert with a textual `Error:` prefix.
+The synthetic preview action reported that it saved nothing.
+
+These browser and PHPUnit results cover only the shared shell and synthetic
+entry/review view. They do not validate the dashboard, payslip, consumption, or
+rental workflows, do not establish the 95% app-wide criteria, and do not claim
+conformance to an unselected accessibility standard.
+
 ## Open Decisions Before Implementation
 
-- Approved CSS/JavaScript approach, if the repository remains without an
-  existing stack.
-- Formal accessibility standard; representative responsive test sizes are
-  fixed at 375x812 and 1366x768 CSS pixels.
+- Formal accessibility standard. Responsive test sizes are 375x812 and
+  1366x768 CSS pixels.
 - Logo source, brand colors, and required export formats.
 - Private source workbook layouts, mapping decisions, and confirmed cutoff
   balances must be resolved outside the repository before the real seed is

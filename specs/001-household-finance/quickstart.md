@@ -35,6 +35,15 @@
 2. Create and settle a bill in a later month.
    - Verify due month and payment month remain distinct.
    - Verify unpaid/overdue status and later-month payment reporting.
+   - Create a monthly, quarterly, or yearly series; explicitly approve an
+     occurrence using its expected due date and verify retries do not duplicate
+     that occurrence.
+   - Change, pause, and inactivate a series; verify existing occurrences remain
+     unchanged, editing next_due_date preserves the original anchor day, and
+     only active series can create future occurrences.
+   - Settle with a same-owner account and verify one linked expense transaction
+     is counted in the payment month; reject cross-owner accounts and duplicate
+     settlements without changing prior data.
 
 3. Enter variable salary components and take-home pay.
    - Verify component records remain linked to the summary.

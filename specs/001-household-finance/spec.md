@@ -102,6 +102,14 @@ in a later month and verify both the due-period and payment-period results.
 5. **Given** a bill is settled, **When** the user enters an actual amount,
    payment method/account, paid date, and notes, **Then** the application
    records the settlement and links it to the bill when applicable.
+6. **Given** a recurring bill series is active, **When** the user approves its
+   next occurrence, **Then** one dated Bill occurrence is created; no
+   background scheduler creates occurrences without approval. V1 supports
+   monthly, quarterly, and yearly schedules.
+7. **Given** an occurrence's target month lacks the schedule's anchor day,
+   **When** the occurrence is approved, **Then** its due date is clamped to the
+   target month's last day while later occurrences retain the original anchor
+   day.
 
 ---
 

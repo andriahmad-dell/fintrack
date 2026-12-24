@@ -13,11 +13,52 @@ authentication and server-side ownership authorization.
 
 ## Budgets and Bills
 
-- `POST /budgets` creates a monthly budget and planned line items.
+- `GET /budgets?year_month=YYYY-MM` reviews the selected month's planned,
+  actual, and variance values.
+- `POST /budgets` creates a monthly budget and planned line items. A second
+  budget for the same owner and month returns HTTP 409 with an error associated
+  with `year_month`; the existing budget remains unchanged.
 - `PUT /budgets/{id}` edits planned values without changing actual values.
-- `POST /bills` creates a recurring or one-time bill.
-- `POST /bills/{id}/settlements` records a payment in the payment month.
-- `POST /bills/{id}/status` changes status without deleting history.
+
+Budget actuals are derived only from posted, same-owner expense transactions
+linked to the line item and dated within its `year_month`. Void transactions
+and other transaction types are excluded. Variance is `planned_amount -
+actual_amount`: a positive result is under budget and a negative result is
+over budget. A zero planned amount with non-zero actuals is valid.
+
+- `GET /bills?month=YYYY-MM` lists bills due in the selected month and bills
+  paid in that month. A cross-month settlement retains both dates; the linked
+  transaction belongs to the payment month only.
+- `POST /bills` creates a one-time Bill occurrence with name, category, and due
+  date. It does not require `paid_date` or `actual_amount`.
+- `POST /bill-series` creates an active recurring series with name, category,
+  cadence (`monthly`, `quarterly`, or `yearly`), and first due date. It does not
+  create an occurrence.
+- `POST /bill-series/{id}/occurrences` explicitly approves and creates exactly
+  the series' next Bill occurrence and requires `expected_due_date` to match
+  the currently displayed `BillSeries.next_due_date`.
+  Repeated or concurrent approvals for the same due date cannot create a
+  duplicate occurrence. No background scheduler creates bills.
+- `PUT /bill-series/{id}` changes the schedule for future occurrences without
+  rewriting existing Bills. A supplied `next_due_date` overrides the next
+  occurrence only; later occurrences retain the series' original anchor date
+  and day.
+  `POST /bill-series/{id}/status` activates, pauses, or inactivates a series;
+  paused/inactive series cannot create occurrences, and their existing Bills
+  remain available and settleable.
+- `POST /bills/{id}/settlements` requires an actual IDR amount and paid date;
+  payment account, method, and settlement notes may be supplied. Settlement
+  atomically creates one same-owner posted expense transaction and links it to
+  the Bill. Settlement notes are stored on that transaction. Due date and
+  original Bill notes are preserved. A duplicate settlement returns HTTP 409
+  and creates no additional transaction. A supplied payment account must
+  belong to the authenticated owner.
+
+An unpaid occurrence past its due date is shown as overdue without changing its
+stored due date. Overdue is derived from the review date. In a monthly,
+quarterly, or yearly schedule, a target month lacking the anchor day uses that
+month's final day while retaining the original anchor day for later occurrences.
+Bill payment summaries reference, but never count, a second cash movement.
 
 ## Income and Accounts
 

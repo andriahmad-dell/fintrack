@@ -111,23 +111,23 @@ controls, keyboard access, and a FinTrack logo.
 **Independent Test**: Run representative entry/review flows at phone and desktop
 viewports and verify layout, touch targets, focus, labels, and branding.
 
-- [ ] T020 [P] [US10] Record the approved CSS/JavaScript approach or unresolved
+- [X] T020 [P] [US10] Record the approved CSS/JavaScript approach or unresolved
   blocker in `specs/001-household-finance/research.md`
-- [ ] T021 [P] [US10] Add responsive-layout tests for phone and desktop viewports
+- [X] T021 [P] [US10] Add responsive-layout tests for phone and desktop viewports
   in `tests/integration/ResponsiveLayoutTest.php`
-- [ ] T022 [P] [US10] Add keyboard, focus, label, and error-accessibility tests
+- [X] T022 [P] [US10] Add keyboard, focus, label, and error-accessibility tests
   in `tests/security/AccessibilityTest.php`
 - [ ] T023 [P] [US10] Add logo and brand-consistency contract tests in
   `tests/contract/BrandContractTest.php`
-- [ ] T024 [US10] Implement responsive branded styles in
+- [X] T024 [US10] Implement responsive branded styles in
   `public/assets/css/app.css`
-- [ ] T025 [US10] Implement responsive navigation and interaction behavior in
+- [X] T025 [US10] Implement responsive navigation and interaction behavior in
   `public/assets/js/app.js`
 - [ ] T026 [US10] Add the approved FinTrack logo asset in
   `public/assets/images/logo.svg`
-- [ ] T027 [US10] Add branded server-rendered layout and navigation in
+- [X] T027 [US10] Add branded server-rendered layout and navigation in
   `src/http/views/layout.php`
-- [ ] T028 [US10] Add responsive UI integration coverage in
+- [X] T028 [US10] Add responsive UI integration coverage in
   `tests/integration/ResponsiveUiTest.php`
 
 **Checkpoint**: User Story 10 is independently functional and testable.
@@ -139,16 +139,16 @@ viewports and verify layout, touch targets, focus, labels, and branding.
 **Goal**: Create monthly budgets with planned line items and separate actual
 values and variance.
 
-**Independent Test**: Create a budget, add planned values, record actual values,
-and verify the planned amount remains unchanged.
+**Independent Test**: Create a budget, add planned values, link eligible posted
+transactions, and verify the planned amount remains unchanged.
 
-- [ ] T029 [P] [US1] Unit-test budget planned/actual separation and variance in
+- [X] T029 [P] [US1] Unit-test budget planned/actual separation and variance in
   `tests/unit/finance/MonthlyBudgetTest.php`
-- [ ] T030 [P] [US1] Contract-test `POST /budgets` and `PUT /budgets/{id}` in
+- [X] T030 [P] [US1] Contract-test `POST /budgets` and `PUT /budgets/{id}` in
   `tests/contract/BudgetContractTest.php`
-- [ ] T031 [P] [US1] Integration-test budget creation and prior-month retention
+- [X] T031 [P] [US1] Integration-test budget creation and prior-month retention
   in `tests/integration/BudgetWorkflowTest.php`
-- [ ] T032 [US1] Implement `MonthlyBudget` constraints from data-model.md:
+- [X] T032 [US1] Implement `MonthlyBudget` constraints from data-model.md:
   `MonthlyBudget.id`, `MonthlyBudget.owner_id`, `MonthlyBudget.year_month`,
   `MonthlyBudget.status`,
   `MonthlyBudget.line_items`, `MonthlyBudget.actual_values`,
@@ -159,13 +159,13 @@ and verify the planned amount remains unchanged.
   `BudgetLineItem.seed_source_key`, and
   `BudgetLineItem.seed_payload_hash` in
   `src/domain/finance/MonthlyBudget.php`
-- [ ] T033 [US1] Implement budget creation/edit service in
+- [X] T033 [US1] Implement budget creation/edit service in
   `src/domain/finance/BudgetService.php`
-- [ ] T034 [US1] Implement budget controller routes in
+- [X] T034 [US1] Implement budget controller routes in
   `src/http/controllers/BudgetController.php`
-- [ ] T035 [US1] Add budget entry and variance views in
+- [X] T035 [US1] Add budget entry and variance views in
   `src/http/views/budgets.php`
-- [ ] T036 [US1] Add budget persistence and owner-scoped queries in
+- [X] T036 [US1] Add budget persistence and owner-scoped queries in
   `src/persistence/BudgetRepository.php`; persist `BudgetLineItem.budget_id`
   and seed provenance `BudgetLineItem.seed_source_key` /
   `BudgetLineItem.seed_payload_hash`, and derive actual values from linked
@@ -183,28 +183,39 @@ month without losing history.
 **Independent Test**: Create a recurring bill, leave it unpaid, settle it in a
 later month, and verify due/payment period separation.
 
-- [ ] T037 [P] [US2] Unit-test bill status transitions and cross-month settlement
-  in `tests/unit/finance/BillTest.php`
-- [ ] T038 [P] [US2] Contract-test bill create, settle, and status endpoints in
-  `tests/contract/BillContractTest.php`
-- [ ] T039 [P] [US2] Integration-test overdue, later-month payment, and linked
-  transaction single-count behavior in
-  `tests/integration/BillWorkflowTest.php`
-- [ ] T040 [US2] Implement `Bill` constraints from data-model.md:
-  `Bill.id`, `Bill.owner_id`, `Bill.name`, `Bill.category`, `Bill.status`,
-  `Bill.recurrence`,
-  `Bill.due_date`, `Bill.paid_date`,
-  `Bill.actual_amount`, `Bill.payment_account_id`, `Bill.payment_method`,
-  `Bill.transaction_id`, and `Bill.notes` in
-  `src/domain/finance/Bill.php` and
+- [X] T037 [P] [US2] Unit-test Bill and BillSeries validation, status, monthly,
+  quarterly, and yearly cadence, anchor-day clamping, and cross-month
+  settlement in `tests/unit/finance/BillTest.php` and
+  `tests/unit/finance/BillSeriesTest.php`
+- [X] T038 [P] [US2] Contract-test one-time bill creation, recurring-series
+  updates/status, expected-date occurrence approval, settlement, validation,
+  and duplicate behavior in `tests/contract/BillContractTest.php`
+- [X] T039 [US2] Integration-test two-owner authorization, unpaid/overdue
+  behavior, later-month settlement, expected-date retry protection, linked
+  transaction single-count behavior, and transaction rollback after a failed
+  settlement in `tests/integration/BillWorkflowTest.php`; rerun
+  `tests/integration/BudgetWorkflowTest.php` against the verified schema as a
+  regression check.
+- [X] T040 [US2] Implement `Bill` and `BillSeries` constraints from
+  `data-model.md`: `Bill.id`, `Bill.owner_id`, `Bill.series_id`, `Bill.name`,
+  `Bill.category`, `Bill.status`, `Bill.recurrence`, `Bill.due_date`,
+  `Bill.paid_date`, `Bill.actual_amount`, `Bill.payment_account_id`,
+  `Bill.payment_method`, `Bill.transaction_id`, `Bill.notes`,
+  `BillSeries.id`, `BillSeries.owner_id`, `BillSeries.name`,
+  `BillSeries.category`, `BillSeries.recurrence`, `BillSeries.status`,
+  `BillSeries.anchor_due_date`, `BillSeries.anchor_day`,
+  `BillSeries.next_due_date`, and `BillSeries.notes` in
+  `src/domain/finance/Bill.php`,
+  `src/domain/finance/BillSeries.php`, and
   `src/persistence/migrations/003_bills.sql`
-- [ ] T041 [US2] Implement bill lifecycle and settlement service in
+- [X] T041 [US2] Implement bill lifecycle and settlement service in
   `src/domain/finance/BillService.php`
-- [ ] T042 [US2] Implement bill controller routes in
+- [X] T042 [US2] Implement owner-authorized bill and bill-series routes in
   `src/http/controllers/BillController.php`
-- [ ] T043 [US2] Add bill entry, status, and settlement views in
+- [X] T043 [US2] Add bill entry, review, occurrence-approval, and settlement
+  views in
   `src/http/views/bills.php`
-- [ ] T044 [US2] Add bill persistence and history-preserving status updates in
+- [X] T044 [US2] Add bill persistence and history-preserving status updates in
   `src/persistence/BillRepository.php`
 
 **Checkpoint**: User Story 2 is independently functional and testable.

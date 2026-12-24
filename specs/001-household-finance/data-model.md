@@ -30,15 +30,39 @@ placed in URLs or routine logs.
 - Validation: seed keys are unique per owner and canonical record type;
   planned values remain distinct from actual transaction amounts.
 
-### Bill
+### BillSeries
 
 - `id`, `owner_id`, `name`, `category`, `recurrence`, `status`
+- `anchor_due_date`, `anchor_day`, `next_due_date`, `notes`
+- `recurrence` is monthly, quarterly, or yearly; `status` is active, paused, or
+  inactive. Only an active series can create a future occurrence.
+- Each occurrence requires explicit user approval and becomes a separate
+  `Bill`; there is no background scheduler. Approving an occurrence advances
+  `next_due_date` exactly once.
+- Date advancement uses the original `anchor_day`. If a target month lacks
+  that day, its last day is used without changing the anchor for later months.
+- Editing `next_due_date` changes the next approved occurrence only; it does not
+  reset `anchor_due_date` or `anchor_day` for later cadence advances.
+- Updating, pausing, or inactivating a series affects future occurrences only;
+  existing Bill occurrences retain their name, category, recurrence, and due
+  date. Existing unpaid occurrences remain settleable.
+
+### Bill
+
+- `id`, `owner_id`, `series_id`, `name`, `category`, `recurrence`, `status`
 - `due_date`, `paid_date`, `actual_amount`, `payment_account_id`
 - `payment_method`, `transaction_id`, `notes`
-- State transitions: scheduled -> unpaid/overdue -> paid; recurring bills may
-  be changed, paused, or inactive without deleting history.
-- Validation: a paid bill's `transaction_id` points to its unique cash movement;
-  bill payment summaries do not add a second cash movement.
+- A one-time bill has a null `series_id` and `recurrence` of `one_time`.
+  A recurring occurrence references its owner-scoped series and snapshots its
+  cadence.
+- Stored status is scheduled, unpaid, or paid. Overdue is derived for an
+  unpaid bill whose due date is before the review date. Only settlement moves a
+  bill to paid; payment fields remain null until settlement.
+- Validation: a paid bill has `paid_date`, `actual_amount`, and a unique
+  same-owner `transaction_id`; `payment_account_id`, when supplied, belongs to
+  the same owner. The transaction is the single cash movement. Settlement notes
+  are stored on that linked transaction; bill notes are retained.
+- A series cannot have duplicate occurrences for the same owner and due date.
 
 ### IncomeRecord
 
@@ -167,6 +191,18 @@ placed in URLs or routine logs.
 - `IncomeSource.name` is required and at most 120 characters; status is
   `active` or `inactive`, defaulting to `active`, and names are unique per
   owner.
+- `BillSeries.name` is required and at most 120 characters; `category` is
+  required and at most 100; recurrence is `monthly`, `quarterly`, or `yearly`;
+  status is `active`, `paused`, or `inactive`; `anchor_day` is 1-31 and both
+  due dates are valid calendar dates.
+- `Bill.name` is required and at most 120 characters; `category` is required
+  and at most 100; recurrence is `one_time`, `monthly`, `quarterly`, or
+  `yearly`; status is `scheduled`, `unpaid`, or `paid`. `actual_amount` is
+  nullable unsigned IDR with `DECIMAL(20,0)` precision; `paid_date`,
+  `payment_account_id`, `payment_method`, and `transaction_id` are nullable
+  until settlement. `payment_method` is nullable and at most 120 characters.
+  `transaction_id` is unique per owner and `series_id`, account, and
+  transaction foreign keys are owner-scoped.
 - `Transaction.transaction_type` is `income`, `expense`, `transfer`, or
   `card_payment`; `status` is `posted` or `void`, defaulting to `posted`;
   amount is unsigned;

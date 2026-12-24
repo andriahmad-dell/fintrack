@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+use FinTrack\Domain\Finance\BudgetService;
+use FinTrack\Domain\Finance\BillService;
+use FinTrack\Http\Controllers\BillController;
+use FinTrack\Http\Controllers\BudgetController;
+use FinTrack\Http\Middleware\AuthMiddleware;
+use FinTrack\Http\Middleware\SecurityMiddleware;
+use FinTrack\Http\Router;
+use FinTrack\Persistence\BudgetRepository;
+use FinTrack\Persistence\BillRepository;
+use FinTrack\Persistence\Database;
+use FinTrack\Support\ErrorHandler;
+use FinTrack\Support\HttpException;
+
+require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
+    . 'config' . DIRECTORY_SEPARATOR . 'bootstrap.php';
+
+$errorHandler = new ErrorHandler();
+$authMiddleware = new AuthMiddleware();
+$securityMiddleware = new SecurityMiddleware();
+
+try {
+    $authMiddleware->startSession();
+    $authMiddleware->requireAuthenticatedUser($_SESSION);
+    $csrfToken = $securityMiddleware->csrfToken($_SESSION);
+    $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+    $body = [];
+
+    if (str_contains($contentType, 'application/json')) {
+        $rawBody = file_get_contents('php://input');
+
+        try {
+            $decodedBody = json_decode($rawBody === false ? '' : $rawBody, true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw new HttpException(400, 'The request body is not valid JSON.');
+        }
+
+        if (!is_array($decodedBody)) {
+            throw new HttpException(400, 'The request body must be an object.');
+        }
+
+        $body = $decodedBody;
+    } elseif (in_array($method, ['POST', 'PUT', 'PATCH'], true)) {
+        $body = $_POST;
+    }
+
+    $requestToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($body['_csrf'] ?? null);
+    $databaseConfig = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
+        . 'config' . DIRECTORY_SEPARATOR . 'database.php';
+    $database = Database::connect($databaseConfig);
+    $repository = new BudgetRepository($database);
+    $service = new BudgetService($repository);
+    $controller = new BudgetController($service, $authMiddleware);
+    $billRepository = new BillRepository($database);
+    $billService = new BillService($billRepository);
+    $billController = new BillController($billService, $authMiddleware);
+    $router = new Router($errorHandler, $securityMiddleware);
+    $controller->registerRoutes($router);
+    $billController->registerRoutes($router);
+    $response = $router->dispatch(
+        $method,
+        (string) ($_SERVER['REQUEST_URI'] ?? '/'),
+        [
+            'session' => $_SESSION,
+            'csrf_token' => $csrfToken,
+            'csrf_request_token' => is_string($requestToken) ? $requestToken : null,
+            'query' => $_GET,
+            'body' => $body,
+        ]
+    );
+} catch (Throwable $exception) {
+    $response = $errorHandler->toResponse($exception);
+}
+
+http_response_code($response->status());
+
+foreach ($response->headers() as $name => $value) {
+    header($name . ': ' . $value);
+}
+
+echo $response->body();
