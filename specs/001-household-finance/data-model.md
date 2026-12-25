@@ -250,18 +250,75 @@ require an explicit scope decision.
 
 ### PayslipReview
 
-- `id`, `owner_id`, `file_name`, `file_hash`, `source_retention_choice`
-- `extraction_status`, `extracted_fields`, `line_items`, `reviewed_fields`
-- `confidence_by_field`, `unknown_fields`, `corrections`, `approval_status`
-- `source_text_reference`, `created_at`, `approved_at`, `retention_expires_at`
-- State transitions: uploaded -> extracted -> needs_review -> approved/rejected
-  -> source_retained/source_deleted.
-- Validation: extracted content is untrusted; low-confidence and unknown fields
-  require review; no salary record is created before explicit approval.
-  Original document retention is optional and separate from saved salary data.
-  Third-party transmission is prohibited unless an explicit provider and
-  privacy decision has been recorded. Credentials, passwords, and unrelated
-  document metadata are not retained.
+- `id`, `owner_id`, nullable `salary_record_id`
+- nullable `file_name`, nullable `file_hash`, nullable `source_file_reference`,
+  `source_retention_choice`
+- `extraction_status`; nullable JSON `extracted_fields`, `line_items`,
+  `reviewed_fields`, `confidence_by_field`, `unknown_fields`, `corrections`
+- `approval_status`, `source_status`, nullable `source_text_reference`,
+  `created_at`, `draft_expires_at`
+- `approved_at`, nullable `retention_expires_at`
+- `extraction_status` values: `uploaded`, `extracting`, `extracted`,
+  `unavailable`, `failed`.
+- `approval_status` values: `pending`, `approved`, `rejected`, `expired`.
+- `source_status` values: `temporary`, `retained`, `delete_pending`, `deleted`.
+- `source_retention_choice` defaults to `delete`; `retain` requires explicit
+  owner opt-in. `file_hash` is a SHA-256 hex digest. File references are
+  opaque storage references, never filesystem paths or web-accessible URLs.
+- User-visible review states are derived: `awaiting_extraction` for uploaded
+  or extracting reviews; `needs_review` for extracted/pending reviews;
+  `extraction_unavailable` and `extraction_failed` for failed local processing;
+  and `approved`, `rejected`, or `expired` from `approval_status`.
+- Every review belongs to exactly one `User.id`. All repository lookups and
+  mutations require the authenticated `owner_id`. A nullable salary link is
+  unique (`UNIQUE(salary_record_id)`) and must refer to an income record with
+  the same owner; enforce the owner-scoped relationship in the migration and
+  atomic approval operation.
+- A new review has `approval_status=pending`, `source_status=temporary`, and
+  `draft_expires_at=created_at + 24 hours`. At expiry, mark it expired and
+  purge its original, extracted text, and rasterized intermediates. For a
+  pending review, the deadline is authoritative: owner-scoped reads, edits, and
+  approval check `now >= draft_expires_at` in application logic, irrespective
+  of cleanup status. An expired pending review is immediately non-readable as
+  a draft, non-editable, and non-approvable. When an access triggers expiry,
+  the same operation marks it expired and scrubs its database payload before
+  returning. An already approved review remains retryable through its saved
+  salary link, regardless of the draft deadline. The scheduler sweeps
+  unattended expired rows and performs file deletion/retries; it does not
+  determine whether a review is still valid.
+- Expiry scrubs `file_name`, `file_hash`, `extracted_fields`, `line_items`,
+  `reviewed_fields`, `confidence_by_field`, `unknown_fields`, `corrections`,
+  and `source_text_reference`. Keep only the owner/id, expired status, expiry
+  and lifecycle timestamps, retention choice, and the opaque
+  `source_file_reference` only while needed to retry original-file removal.
+  Never create a `salary_record_id` for an expired draft. Clear the source-file
+  reference after successful deletion; failed removal sets
+  `source_status=delete_pending`.
+- Approval requires explicit owner confirmation after reviewing/correcting
+  values. Lock the review and in one database transaction create
+  salary/components, set `salary_record_id`, mark it approved, and scrub the
+  draft payload. A repeated or concurrent approval returns the existing linked
+  salary record without creating another. Extraction failure/unavailability
+  never creates salary records.
+- Store original files, extracted text, and rasterized intermediates privately
+  outside the web root. Preserve source evidence through review. On approval,
+  purge extracted text and intermediates and clear `source_text_reference`,
+  `extracted_fields`, `line_items`, `reviewed_fields`, `confidence_by_field`,
+  `unknown_fields`, `corrections`, `file_name`, and `file_hash`. Keep the
+  approved salary/components and `salary_record_id` link for idempotent
+  approval retries. Delete the original unless the owner opted in to retention.
+  For opt-in, keep only the opaque `source_file_reference`, set
+  `source_status=retained`, and set
+  `retention_expires_at=approved_at + 30 days`; owner-requested deletion may
+  happen sooner. After deletion, clear `source_file_reference`; set
+  `source_status=deleted`, or `delete_pending` when removal must be retried.
+  `retention_expires_at` is null when retention is not selected.
+- Keep only meaningful extractor-native field scores in
+  `confidence_by_field`; a missing score remains null/unscored. Flag scores
+  below 90%, as well as missing, unknown, ambiguous, or unscored fields. Never
+  invent a score. No payslip or extracted text is sent to a third party and no
+  network fallback is allowed. Credentials and unrelated document metadata are
+  not retained.
 
 ### ConsumptionRecord
 
@@ -397,8 +454,10 @@ require an explicit scope decision.
 - A salary income record has many salary components.
 - A transaction may reference one account or two accounts for a transfer.
 - A balance snapshot belongs to one account.
-- A payslip review may create one salary record and its components only after
-  approval; retained originals remain optional and private.
+- A payslip review may create one same-owner salary record and its components
+  only after approval. The unique review-to-salary link is saved atomically
+  with the salary and components; retained originals remain optional and
+  private.
 - A consumption record and rental charge/deposit/cost may reference a canonical
   cash-movement record; reports count that movement once across all views.
 - A rental property has leases, vacancy periods, charges, deposits, and costs;
@@ -450,6 +509,8 @@ require an explicit scope decision.
   differences remain unresolved until reviewed; no balancing entries are
   invented.
 - Payslip source content and extracted values are private, user-reviewed, and
-  never transmitted to a third party without an explicit decision.
+  never transmitted to a third party. Originals and extracted material are
+  stored outside the web root and follow the 24-hour draft expiry and
+  post-approval retention rules above.
 - Rental deposits are liabilities rather than rental income, and net cash flow
   uses actual rent received less unique linked costs for the selected period.

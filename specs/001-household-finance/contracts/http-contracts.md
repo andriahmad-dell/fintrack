@@ -103,20 +103,70 @@ Reconciliation reports the cutoff, reference and computed balances, difference,
 and unresolved rows by account. Matching balances do not prove complete
 history; no balancing entries are invented.
 
-- `POST /payslips` begins a salary intake from a PDF or image.
-- `GET /payslips/{id}/review` returns extracted fields and line items with
-  source text, confidence/unknown status, and correction fields.
-- `PUT /payslips/{id}/review` saves user corrections and review decisions.
-- `POST /payslips/{id}/approval` saves salary and components only after
-  explicit user approval.
-- `DELETE /payslips/{id}/source` removes the original document when the user
-  declines or revokes optional retention.
+- `POST /payslips` accepts an authenticated multipart PDF, JPEG/JPG, or PNG
+  upload up to 10 MB; PDFs are limited to five pages. HEIC is unsupported.
+  Read embedded PDF text locally first; rasterize scanned PDFs locally and use
+  Tesseract with `eng`/`ind` for scans and images. Accept
+  `source_retention_choice=retain` only as explicit opt-in; default to `delete`.
+  Store a private draft and return its review ID, derived review state, and
+  extraction status. An unsupported file returns `422`; an unavailable local
+  extractor returns an explicit unavailable state without saving salary.
+  When production capability gates are not verified, uploads are disabled and
+  the route returns `503`; manual salary entry remains available.
+- `GET /payslips/{id}/review` returns only the owner's draft, source evidence,
+  extracted fields/line items, field scores or explicit unscored/unknown/
+  ambiguous flags, corrections, and lifecycle/retention status. At or after
+  `draft_expires_at`, a pending review returns `410` with only minimal expired
+  state; under the review lock, mark expired and scrub the database payload
+  before returning. No draft payload is returned. Expiry is checked by
+  application logic, not inferred from whether cleanup has run. An approved
+  review returns only its approved state and linked salary identity, never the
+  cleared draft payload.
+  Only meaningful native field scores are returned; scores below 90% are
+  flagged, and missing scores remain explicitly unscored.
+- `PUT /payslips/{id}/review` saves only the owner's corrections and reviewed
+  field decisions. It cannot approve or create salary records. It checks the
+  deadline under the review lock; a pending review at or after its deadline is
+  marked expired, its database payload is scrubbed, and the request returns
+  `410`.
+- `POST /payslips/{id}/approval` requires explicit owner confirmation and
+  completed review of values to be saved. Lock the review and atomically save
+  the salary, components, unique same-owner salary link, and scrubbed draft
+  fields in one database transaction. The first success returns `201` with the
+  created salary record; a retry or concurrent request returns `200` with that
+  same existing record and creates no duplicates.
+  Check for an existing approved link before applying the draft deadline, so
+  an already approved review remains retryable after 24 hours. Otherwise, a
+  pending review at or after its deadline is marked expired, scrubbed, and
+  returns `410`. Invalid, unreviewed, expired, or rejected reviews do not save
+  salary records.
+- `DELETE /payslips/{id}/source` is owner-scoped and permits deletion before or
+  after approval. Return `204` after removal; if file removal fails, persist
+  `source_status=delete_pending`, return `503`, and allow owner/cleanup retry.
 
-Payslip-derived salary is never persisted before review and approval. The
-original document is optional and its retention choice is explicit. No
-third-party provider receives payslip content without an explicit privacy and
-provider decision; absent that decision, no transmission occurs. Extraction
-failure or cancellation creates no salary records.
+New reviews begin with `extraction_status=uploaded`,
+`approval_status=pending`, `source_status=temporary`, and
+`draft_expires_at=created_at + 24 hours`. The derived owner-visible review
+states are `awaiting_extraction`, `needs_review`, `extraction_unavailable`,
+`extraction_failed`, `approved`, `rejected`, or `expired`. An unavailable/
+failed local extractor creates no salary records and does not prevent use of
+the separate manual salary workflow.
+
+Store originals, extracted text, and rasterized intermediates outside the web
+root. Do not transmit payslips or extracted text to third parties and do not use
+a network fallback. On approval, purge extracted text/intermediates and delete
+the original by default. Retain the original for 30 days from approval only
+when the owner explicitly opts in; allow earlier owner deletion. Expired
+unapproved drafts and all their source material are purged after 24 hours.
+When expiring or approving, clear `file_name`, `file_hash`, `extracted_fields`,
+`line_items`, `reviewed_fields`, `confidence_by_field`, `unknown_fields`,
+`corrections`, and `source_text_reference` from the review row. Preserve the
+approved salary and `salary_record_id` link for retries. Keep only an opaque
+`source_file_reference` while needed for opted-in retention or deletion retry;
+clear it after deletion. The cleanup job scrubs unattended expired rows and
+retries failed file removal, but its schedule does not determine deadline
+validity. Every route and linked record is owner-scoped; cross-owner access is
+denied without changing data.
 
 ## Consumption and Rental Management
 

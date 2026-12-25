@@ -417,43 +417,59 @@ with valid and invalid inputs, and verify authorization and secure file handling
 
 ### User Story 12 - Review and Approve Future Salary from Payslips (Priority: P1)
 
-The user can enter salary manually or provide a payslip PDF/image for text
-extraction or OCR, review and correct extracted fields and line items, and
-approve only verified salary records for saving.
+The user can enter salary manually or provide a PDF, JPEG/JPG, or PNG payslip
+for local text extraction/OCR, review and correct extracted fields and line
+items, and explicitly approve only verified salary records for saving. Uploads
+are limited to 10 MB per file and five pages per PDF; HEIC is deferred.
 
 **Why this priority**: Salary changes and variable payslip layouts require a
 repeatable workflow that preserves accuracy without treating extraction as
 authoritative.
 
-**Independent Test**: Submit payslips with different layouts and line items,
-review confidence warnings, correct extracted values, approve a record, and
-verify that only approved values persist and original-file retention is optional.
+**Independent Test**: Submit synthetic payslips with changing layouts and line
+items, review source evidence and confidence/unknown flags, correct values,
+approve once and retry/concurrently approve, and verify a single salary record
+persists and source retention follows the owner's choice.
 
 **Acceptance Scenarios**:
 
 1. **Given** the user chooses manual salary entry, **When** salary components,
    period, received date, and notes are supplied, **Then** the application
    saves them through the existing salary record workflow.
-2. **Given** the user uploads a payslip PDF or image, **When** extraction runs,
-   **Then** the application presents recognized salary fields and line items
-   with their source text and confidence or an explicit unknown/low-confidence
-   status.
+2. **Given** the user uploads a supported payslip, **When** extraction runs,
+   **Then** the application reads embedded PDF text locally first and uses
+   local Tesseract OCR (`eng`, `ind`) for scans/images, presenting source
+   evidence, recognized fields, and line items for review.
 3. **Given** a payslip has a changed layout, unfamiliar line item, or
-   low-confidence value, **When** the extraction is reviewed, **Then** the
-   application flags it for user mapping, correction, or exclusion and does
-   not silently infer or discard it.
+   low-confidence, unscored, missing, unknown, or ambiguous value, **When** the
+   extraction is reviewed, **Then** the application flags it for correction,
+   mapping, confirmation, or exclusion. A meaningful native score below 90%
+   is flagged; the application never invents a score or silently discards data.
 4. **Given** extraction results are displayed, **When** the user has not
    reviewed and approved them, **Then** no salary records are saved.
-5. **Given** the user corrects extracted values and approves the review, **When**
-   the record is saved, **Then** only reviewed values become persistent salary
-   and component records, with extraction provenance retained as appropriate.
-6. **Given** the user declines original-document retention, **When** salary
-   extraction and approval are complete, **Then** the original payslip is
-   deleted according to the disclosed workflow while approved salary data
-   remains.
-7. **Given** an external extraction provider would receive payslip content,
-   **When** no explicit provider and privacy decision has been made, **Then**
-   the application does not send the payslip to that provider.
+5. **Given** the user corrects extracted values and explicitly approves the
+   review, **When** the record is saved, **Then** only reviewed values become
+   persistent salary and component records, linked atomically to the review.
+6. **Given** an unapproved draft reaches its 24-hour deadline, **When** cleanup
+   has not yet run, **Then** reads expose no draft data and edits/approval are
+   rejected immediately. Expiry cleanup scrubs database payloads and purges
+   source files; failed file removals are retried.
+7. **Given** a review is approved, **When** approval commits, **Then**
+   extracted text, OCR-derived database fields, and intermediates are purged
+   in the approval database transaction, the approved salary and retry link
+   remain, and the original is deleted by default after approval. Only explicit
+   opt-in retains the original for 30 days from approval, with earlier
+   owner-initiated deletion available.
+8. **Given** local extraction is unavailable or fails, **When** the upload is
+   processed, **Then** no salary record is saved, no network fallback occurs,
+   and manual salary entry remains usable.
+9. **Given** approval succeeds once, **When** the owner retries or submits a
+   concurrent approval, including after the draft deadline, **Then** the same
+   linked salary record is returned and no duplicate salary or components are
+   created. A still-pending review at or after its deadline is never approvable.
+10. **Given** the owner uses payslip routes or source controls, **When** another
+    synthetic owner's review ID is supplied, **Then** access is denied and
+    stored data remains unchanged.
 
 ---
 
@@ -584,12 +600,14 @@ combined net cash flow without duplicate income or expense counting.
   the difference and unresolved rows remain visible, and no balancing entry
   is fabricated.
 - A payslip contains an unreadable scan, unsupported format, changing layout,
-  low-confidence value, or unknown line item; it is flagged for correction and
-  cannot be saved without review and approval.
-- A payslip extraction fails or is cancelled; no incomplete salary record is
-  saved, and original-document retention follows the user's choice.
-- A payslip would be processed by an external provider without an explicit
-  privacy/provider decision; no data is transmitted.
+  low-confidence/unscored value, or unknown line item; it is flagged for
+  correction and cannot be saved without review and approval.
+- A local payslip extractor is unavailable or fails; no salary record is saved,
+  no network fallback occurs, and manual salary entry remains available.
+- A draft expires or source-file deletion fails; expiry and deletion status
+  remain visible and cleanup retries the removal.
+- Hostinger extraction or scheduled-cleanup capability is unverified;
+  production payslip uploads remain disabled.
 - A consumption entry has a quantity but no compatible unit, inconsistent
   meter period, or a duplicate linked bill; monetary records remain correct and
   incompatible quantities are not compared.
@@ -756,19 +774,37 @@ combined net cash flow without duplicate income or expense counting.
   duplicates, missing dates, missing or ambiguous account mappings, and
   unexplained differences for review. It MUST NOT invent balancing entries.
 - **FR-054**: The system MUST retain the existing manual salary-entry workflow
-  and support future payslip PDF/image intake for text extraction or OCR.
+  and support local-only intake of PDF, JPEG/JPG, and PNG payslips up to 10 MB
+  per file and five pages per PDF; HEIC is out of scope. Production uploads
+  MUST remain disabled until Hostinger extraction and scheduled-cleanup
+  capabilities are verified.
 - **FR-055**: Payslip extraction MUST support variable layouts and line items,
-  preserve extracted source text and confidence/unknown status for review, and
-  flag low-confidence, unrecognized, or ambiguous fields for correction.
+  preserve source evidence for review, and flag missing, unknown, ambiguous, or
+  unscored fields and meaningful native field scores below 90%. The system MUST
+  NOT invent confidence scores.
 - **FR-056**: The system MUST NOT save payslip-derived salary or component
-  records until the user has reviewed, corrected or confirmed, and explicitly
-  approved the extracted values.
-- **FR-057**: Original payslip PDF/image retention MUST be optional; the
-  application MUST disclose the retention choice and delete unretained originals
-  after the approved workflow according to the selected storage policy.
-- **FR-058**: The system MUST NOT send payslips to a third-party service unless
-  the user has made an explicit privacy and provider decision; no provider or
-  data-sharing choice is presumed.
+  records until the owner has reviewed, corrected or confirmed, and explicitly
+  approved the values to be saved. Approval MUST atomically create salary and
+  component records and a unique same-owner review link; repeated or concurrent
+  approval MUST return the existing salary record without creating duplicates.
+  The same transaction MUST clear draft payload fields after successful
+  persistence.
+  At or after `draft_expires_at`, an unapproved review MUST be non-readable as a
+  draft, non-editable, and non-approvable regardless of cleanup/scheduler
+  status. An already approved review remains retryable through its saved salary
+  link.
+- **FR-057**: The system MUST delete original payslips by default, retain them
+  for 30 days from approval only on explicit owner opt-in, permit earlier owner
+  deletion, and expire unapproved drafts and all source material after 24 hours.
+  At expiry, clear `file_name`, `file_hash`, `extracted_fields`, `line_items`,
+  `reviewed_fields`, `confidence_by_field`, `unknown_fields`, `corrections`,
+  and `source_text_reference`; retain only the minimal expiry/ownership state
+  and an opaque source reference needed for deletion retries. On approval,
+  clear those same draft fields while preserving approved salary records and
+  the `salary_record_id` retry link. Cleanup MUST retry failed file removal.
+  Extracted text and rasterized intermediates MUST be purged on approval.
+- **FR-058**: Payslips and extracted text MUST be processed locally and MUST
+  NOT be transmitted to third parties or use network fallback.
 - **FR-059**: The system MUST support expense and usage analytics for
   electricity, water, phone/mobile, internet, household costs, and vehicle
   fuel/maintenance; usage quantity and unit MUST be captured when available.
@@ -915,12 +951,17 @@ combined net cash flow without duplicate income or expense counting.
 - **SC-020**: 100% of synthetic dashboards derive historical totals from
   persisted canonical records, exclude plans/forecasts/snapshots/subtotals
   from cash flow, and do not double count cutover activity.
-- **SC-021**: 100% of payslip extraction test cases with low-confidence or
-  unknown fields are flagged, and no payslip-derived record is saved before
-  explicit user approval.
-- **SC-022**: 100% of payslip tests confirm original-document retention is
-  optional and no third-party transmission occurs without an explicit
-  provider/privacy decision.
+- **SC-021**: 100% of payslip extraction test cases with missing, unknown,
+  ambiguous, or unscored fields, or meaningful native scores below 90%, are
+  flagged; no score is invented and no payslip-derived record is saved before
+  explicit owner approval. Repeated and concurrent approval creates exactly
+  one linked salary record.
+- **SC-022**: 100% of payslip tests confirm local-only processing, 24-hour
+  expiry with immediate rejection of unapproved reads/edits/approval even when
+  cleanup is late, scrubbing of draft payload columns, default original
+  deletion and extracted-text purge on approval, preservation of approved
+  salary/link for retries, optional 30-day original retention from approval,
+  owner-initiated deletion, and retryable cleanup.
 - **SC-023**: 100% of tested supported consumption categories can be reported
   by period, and usage comparisons exclude incompatible or missing units.
 - **SC-024**: 100% of rental test cases show due, paid, outstanding, deposit,
@@ -986,8 +1027,12 @@ combined net cash flow without duplicate income or expense counting.
   consumption analytics cover the named categories and do not imply automated
   utility-provider integrations.
 - Extracted payslip content is untrusted until explicitly reviewed and approved.
-- No third-party payslip processing is enabled or presumed in the absence of an
-  explicit privacy/provider decision.
+- Payslips, extracted text, and rasterized intermediates are processed locally;
+  no third-party transmission or network fallback is allowed.
+- Unapproved payslip drafts expire after 24 hours. Originals are deleted by
+  default after approval; explicit opt-in retains only the original for 30 days.
+- Production payslip uploads remain disabled until Hostinger extraction,
+  private-storage, and cleanup-scheduling capabilities are verified.
 - No existing CSS/JavaScript stack was found in the repository snapshot;
   preserving an existing stack is preferred, while any new stack choice remains
   a planning decision.
@@ -1023,9 +1068,10 @@ combined net cash flow without duplicate income or expense counting.
 - Confirmed cutover boundary: account opening balances are confirmed at an
   explicit cutoff and the seeded ledger is reconciled with the application's
   actual account-balance calculation. No balancing entries are invented.
-- Confirmed payslip boundary: all extracted values require user review and
-  approval before saving; originals are optional and third-party transmission
-  requires an explicit privacy/provider decision.
+- Confirmed payslip boundary: local-only processing; all extracted values
+  require owner review and explicit approval before saving; originals are
+  deleted by default, with explicit 30-day retention opt-in and 24-hour expiry
+  for unapproved drafts.
 - Confirmed double-counting boundary: each cash movement is counted once even
   when represented as a bill settlement, expense, consumption detail, rental
   charge, linked income/cost, or account movement.
@@ -1039,13 +1085,11 @@ combined net cash flow without duplicate income or expense counting.
   which supplied balance evidence is authoritative, and is there a prior
   confirmed balance snapshot for each account to independently reconcile its
   historical transactions?
-- Which extraction approach should be selected for PDF/image payslips, and
-  should processing remain local-only? Any third-party provider requires an
-  explicit privacy and provider decision before transmission.
-- What are the permitted payslip image/PDF formats, size limits, temporary
-  retention duration, and optional original-document retention policy?
+- Hostinger parser/OCR runtime, private-storage, and scheduled-cleanup
+  compatibility remains unverified; production uploads remain disabled until
+  these capabilities are verified.
 - Which salary fields and unknown line-item categories should be offered as
-  standard mappings, and what confidence threshold should trigger review?
+  standard mappings?
 - Which canonical units should consumption analytics recognize for each
   category, and how should a user define additional compatible units?
 - Does the rental scope remain exactly one house and one apartment, or should

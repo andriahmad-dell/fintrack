@@ -296,18 +296,100 @@ responsive, touch-friendly, and accessible on phone and desktop.
 - Add a framework without verified compatibility: rejected by the constitution.
 - Use native iOS/Android: rejected by the clarified responsive-web requirement.
 
-## Decision: Require human review before saving extracted salary data
+## Decision: Local-only payslip extraction, review, and retention
 
-**Rationale**: Payslip layouts and line items change. Extraction is treated as
-untrusted input; confidence and unknown fields are shown for correction and no
-salary/component records are saved before explicit approval. Original document
-retention remains optional.
+**Selected policy**:
+
+- Accept PDF, JPEG/JPG, and PNG files up to 10 MB each; accept at most five
+  pages per PDF. HEIC is deferred.
+- Read embedded PDF text locally first. For image-only/scanned PDFs, rasterize
+  locally and use Tesseract OCR with the `eng` and `ind` language data. Images
+  use the same local OCR path.
+- Selected local components are `smalot/pdfparser` for embedded PDF text and
+  Poppler's `pdftoppm` for PDF rasterization. Tesseract is the selected OCR
+  engine. Their local PHP runtime compatibility is recorded below; this does
+  not establish Hostinger compatibility.
+- Keep extracted values as untrusted draft data. Preserve source evidence during
+  review. Flag missing, unknown, ambiguous, and unscored fields; flag a
+  meaningful native field score below 90%. Do not synthesize or infer scores.
+  Explicit owner approval of reviewed values is required before saving salary
+  or component records.
+- Do not transmit payslips or extracted text to third parties, and do not use a
+  network fallback. If a local dependency is unavailable or extraction fails,
+  save no salary records and leave manual salary entry available.
+- Store originals, extracted text, and rasterized intermediates privately
+  outside the web root. Expire unapproved drafts and their source material 24
+  hours after upload. On approval, purge extracted text and intermediates and
+  delete the original by default. Only an explicit owner opt-in retains the
+  original, for 30 days from approval. The owner may delete a retained original
+  earlier. File-removal failures remain explicitly pending and are retried by
+  cleanup.
+- At expiry, scrub `file_name`, `file_hash`, `extracted_fields`, `line_items`,
+  `reviewed_fields`, `confidence_by_field`, `unknown_fields`, `corrections`,
+  and `source_text_reference` from the database row. On approval, scrub the
+  same fields in the same database transaction that persists salary,
+  components, and the approval link, retaining the approved records and
+  `salary_record_id` for approval retries. Keep only the opaque original-file
+  reference while it is required for opt-in retention or deletion retry; clear
+  it after successful deletion.
+- Expiry is enforced by application logic, not by scheduler status. Every
+  owner-scoped read, edit, and approval of a pending review checks
+  `now >= draft_expires_at`; an expired pending draft is hidden, non-editable,
+  and non-approvable even if the cleanup job is late. A retry for an already
+  approved review returns its existing linked salary regardless of the
+  original draft deadline. Cleanup sweeps and scrubs expired rows and retries
+  physical file deletion.
+- A successful approval is idempotent: a retry returns the existing salary
+  record. Lock the review and atomically save salary, components, and the
+  unique review-to-salary link so concurrent approvals cannot duplicate them.
+
+**Local runtime verification (2026-12-25; Hostinger compatibility remains
+unverified)**:
+
+- On local PHP 8.3.36, Composer 2.10.3 installed `smalot/pdfparser` v2.15.0
+  with the bounded `^2.15` requirement. This CLI had `php_zip.dll` available
+  but not enabled; Composer installation succeeded using the process-only
+  `-d extension=zip` option without changing `php.ini`.
+- Poppler `pdftoppm` v26.09.0-0 and Tesseract v5.4.0.20240606 were installed
+  locally. Tesseract's installer supplied `eng`; `ind.traineddata` came from
+  the official `tesseract-ocr/tessdata_fast` repository and has SHA-256
+  `69786901DA87AB8766C1EA7FBB10B28F2110C14DA3F6C8F2735DF131FBA95D88`.
+- The local PHP extraction process was given explicit
+  `FINTRACK_TESSERACT_PATH` and `FINTRACK_PDFTOPPM_PATH` values plus a
+  process-only `TESSDATA_PREFIX`. That prefix points directly to the combined
+  `tessdata` directory, which includes the `eng`/`ind` models and Tesseract's
+  `configs`/`tessconfigs` files needed for TSV output. No application `.env`
+  or persistent `php.ini` setting was changed.
+- Real local extraction passed with synthetic data for embedded-text PDF,
+  rasterized scanned PDF, JPEG, and PNG inputs. Values, periods, line items,
+  source evidence, and native OCR word confidence were checked; fields without
+  meaningful field scores remained explicitly unscored. The focused
+  no-database extraction/fail-closed PHPUnit checks passed **8 tests and 64
+  assertions**. These local checks do not verify production upload limits or
+  Hostinger resource constraints.
+- For a fresh local Composer install, enable PHP ZIP for that command or make
+  `unzip`/`7z` available; this environment had neither ZIP enabled by default
+  nor an archive utility recognized by Composer.
+- Hostinger parser/OCR compatibility, PHP process execution, upload limits,
+  private-storage ACLs for the deployed web/cleanup identities, memory and
+  execution-time limits, and scheduled cleanup still require separate
+  verification.
+- On Windows, verify the private storage directory ACL for both the web and
+  cleanup-task identities before setting
+  `FINTRACK_PAYSLIP_STORAGE_ACL_VERIFIED=1`; upload and cleanup remain disabled
+  without that explicit verification. The application does not change existing
+  directory ACLs automatically.
+- Verify the actual Hostinger web PHP runtime, required extensions/binaries,
+  storage permissions, and scheduled-cleanup capability before enabling
+  production uploads. Production upload remains disabled until both extraction
+  and cleanup scheduling are verified.
 
 **Alternatives considered**:
 - Treat OCR output as authoritative: rejected because extraction can be wrong.
-- Send payslips to a third party by default: rejected; provider and privacy
-  choices must be explicit, and no transmission occurs absent that decision.
-- Require original-document retention: rejected because retention is optional.
+- Use a remote parser/OCR provider or network fallback: rejected by the
+  approved local-only privacy boundary.
+- Retain originals by default or indefinitely: rejected; deletion is the
+  default and opt-in retention is limited to 30 days after approval.
 
 ## Decision: Keep consumption/rental analysis linked to canonical cash movements
 
@@ -382,8 +464,6 @@ conformance to an unselected accessibility standard.
 - Private source workbook layouts, mapping decisions, and confirmed cutoff
   balances must be resolved outside the repository before the real seed is
   prepared. These are not blockers to synthetic schema/cutover testing.
-- Payslip PDF/image formats and size limits, extraction/OCR engine, confidence
-  thresholds, provider and privacy decision, and original retention duration.
 - Supported unit catalog and any approved conversions for consumption analytics.
 - Whether rental inventory may grow beyond one house and one apartment.
 
@@ -402,11 +482,21 @@ verifies them:
 - Hostinger web PHP runtime and required extensions; local CLI PHP 8.3.36 and
   `pdo_mysql` do not verify the web runtime.
 - Hostinger plan resource limits and supported deployment mechanism.
+- Hostinger payslip parser/OCR runtime, private-storage, and scheduled-cleanup
+  compatibility. Production uploads remain disabled until these are verified.
 - PHPUnit 11.5 is selected as a development-only test runner and is compatible
   with verified local PHP 8.3.36. Hostinger PHP compatibility remains
   unverified; do not rely on PHPUnit in production or treat local verification
   as proof of Hostinger compatibility.
 - Production deployment and rollback capabilities.
+
+`004_payslip_review.sql` and the isolated local schema
+`fintrack_t011_payslip_test` are proposed for future synthetic-only verification.
+They have not been provisioned or applied. Provisioning or using this target
+requires separate approval; it must not alter `fintrack_t009_test`,
+`fintrack_t010_test`, or the application database. Future integration tests
+must verify loopback host, exact schema, effective restricted account, active
+roles, and schema-only grants before any write.
 
 The synthetic migration/seed/cutover validation task remains required despite
 the successful read-only connection probe. Hostinger-specific facts must be

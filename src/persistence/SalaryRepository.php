@@ -59,42 +59,65 @@ final class SalaryRepository
     public function create(string $ownerId, array $values, array $components): IncomeRecord
     {
         return $this->database->transaction(
-            function (Database $database) use ($ownerId, $values, $components): IncomeRecord {
-                $database->execute(
-                    'INSERT INTO income_records '
-                    . '(owner_id, income_type, source_id, amount, earning_period, received_date, source_name, notes, '
-                    . 'fiscal_year, fiscal_quarter, transaction_id, seed_source_key, seed_payload_hash) '
-                    . 'VALUES (:owner_id, :income_type, :source_id, :amount, :earning_period, :received_date, '
-                    . ':source_name, :notes, :fiscal_year, :fiscal_quarter, :transaction_id, NULL, NULL)',
-                    [
-                        'owner_id' => $ownerId,
-                        'income_type' => $values['income_type'],
-                        'source_id' => $values['source_id'],
-                        'amount' => $values['amount'],
-                        'earning_period' => $values['earning_period'],
-                        'received_date' => $values['received_date'],
-                        'source_name' => $values['source_name'],
-                        'notes' => $values['notes'],
-                        'fiscal_year' => $values['fiscal_year'],
-                        'fiscal_quarter' => $values['fiscal_quarter'],
-                        'transaction_id' => $values['transaction_id'],
-                    ]
-                );
-                $incomeId = $this->lastInsertedId($database);
-
-                foreach ($components as $component) {
-                    $this->insertComponent($database, $ownerId, $incomeId, $component);
-                }
-
-                $income = $this->findByOwnerAndId($ownerId, $incomeId);
-
-                if ($income === null) {
-                    throw new RuntimeException('The newly created salary record could not be loaded.');
-                }
-
-                return $income;
-            }
+            fn (Database $database): IncomeRecord => $this->createWithinTransaction($ownerId, $values, $components)
         );
+    }
+
+    /**
+     * @param array{
+     *     income_type: string,
+     *     source_id: ?string,
+     *     amount: string,
+     *     earning_period: string,
+     *     received_date: ?string,
+     *     source_name: ?string,
+     *     notes: ?string,
+     *     fiscal_year: ?int,
+     *     fiscal_quarter: ?int,
+     *     transaction_id: ?string
+     * } $values
+     * @param list<array{component_type: string, amount: string, notes: ?string}> $components
+     */
+    public function createWithinTransaction(string $ownerId, array $values, array $components): IncomeRecord
+    {
+        if (!$this->database->isInTransaction()) {
+            throw new RuntimeException('Salary persistence requires the caller transaction.');
+        }
+
+        $database = $this->database;
+        $database->execute(
+            'INSERT INTO income_records '
+            . '(owner_id, income_type, source_id, amount, earning_period, received_date, source_name, notes, '
+            . 'fiscal_year, fiscal_quarter, transaction_id, seed_source_key, seed_payload_hash) '
+            . 'VALUES (:owner_id, :income_type, :source_id, :amount, :earning_period, :received_date, '
+            . ':source_name, :notes, :fiscal_year, :fiscal_quarter, :transaction_id, NULL, NULL)',
+            [
+                'owner_id' => $ownerId,
+                'income_type' => $values['income_type'],
+                'source_id' => $values['source_id'],
+                'amount' => $values['amount'],
+                'earning_period' => $values['earning_period'],
+                'received_date' => $values['received_date'],
+                'source_name' => $values['source_name'],
+                'notes' => $values['notes'],
+                'fiscal_year' => $values['fiscal_year'],
+                'fiscal_quarter' => $values['fiscal_quarter'],
+                'transaction_id' => $values['transaction_id'],
+            ]
+        );
+        $incomeId = $this->lastInsertedId($database);
+
+        foreach ($components as $component) {
+            $this->insertComponent($database, $ownerId, $incomeId, $component);
+        }
+
+        $income = $this->findByOwnerAndId($ownerId, $incomeId);
+
+        if ($income === null) {
+            throw new RuntimeException('The newly created salary record could not be loaded.');
+        }
+
+        return $income;
     }
 
     /**

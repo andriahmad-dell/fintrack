@@ -8,11 +8,16 @@ use FinTrack\Domain\Finance\BillService;
 use FinTrack\Domain\Finance\IncomeSourceService;
 use FinTrack\Domain\Finance\OtherIncomeService;
 use FinTrack\Domain\Finance\SalaryService;
+use FinTrack\Domain\Payslips\LocalPayslipDocumentExtractor;
+use FinTrack\Domain\Payslips\PayslipExtractionService;
+use FinTrack\Domain\Payslips\PayslipFileService;
+use FinTrack\Domain\Payslips\PayslipReviewService;
 use FinTrack\Domain\Reports\ReportService;
 use FinTrack\Http\Controllers\AccountController;
 use FinTrack\Http\Controllers\BillController;
 use FinTrack\Http\Controllers\BudgetController;
 use FinTrack\Http\Controllers\OtherIncomeController;
+use FinTrack\Http\Controllers\PayslipController;
 use FinTrack\Http\Controllers\ReportController;
 use FinTrack\Http\Controllers\SalaryController;
 use FinTrack\Http\Middleware\AuthMiddleware;
@@ -24,6 +29,7 @@ use FinTrack\Persistence\BillRepository;
 use FinTrack\Persistence\Database;
 use FinTrack\Persistence\IncomeSourceRepository;
 use FinTrack\Persistence\OtherIncomeRepository;
+use FinTrack\Persistence\PayslipReviewRepository;
 use FinTrack\Persistence\ReportRepository;
 use FinTrack\Persistence\SalaryRepository;
 use FinTrack\Support\ErrorHandler;
@@ -86,6 +92,28 @@ try {
     $reportRepository = new ReportRepository($database);
     $reportService = new ReportService($reportRepository);
     $reportController = new ReportController($reportService, $authMiddleware);
+    $payslipConfig = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
+        . 'config' . DIRECTORY_SEPARATOR . 'payslip.php';
+    $payslipFiles = new PayslipFileService(
+        $payslipConfig['storage_root'],
+        dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public'
+    );
+    $payslipRepository = new PayslipReviewRepository($database);
+    $payslipExtraction = new PayslipExtractionService(new LocalPayslipDocumentExtractor(
+        $payslipConfig['tesseract_binary'],
+        $payslipConfig['poppler_binary']
+    ));
+    $payslipService = new PayslipReviewService(
+        $payslipRepository,
+        $payslipFiles,
+        $payslipExtraction,
+        $salaryService
+    );
+    $payslipController = new PayslipController(
+        $payslipService,
+        $payslipConfig['uploads_enabled'],
+        $authMiddleware
+    );
     $router = new Router($errorHandler, $securityMiddleware);
     $controller->registerRoutes($router);
     $billController->registerRoutes($router);
@@ -93,6 +121,7 @@ try {
     $otherIncomeController->registerRoutes($router);
     $accountController->registerRoutes($router);
     $reportController->registerRoutes($router);
+    $payslipController->registerRoutes($router);
     $response = $router->dispatch(
         $method,
         (string) ($_SERVER['REQUEST_URI'] ?? '/'),
@@ -102,6 +131,7 @@ try {
             'csrf_request_token' => is_string($requestToken) ? $requestToken : null,
             'query' => $_GET,
             'body' => $body,
+            'files' => $_FILES,
         ]
     );
 } catch (Throwable $exception) {

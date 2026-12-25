@@ -628,6 +628,119 @@ button,
     margin-top: 1rem;
 }
 
+.payslip-choice-card,
+.payslip-upload-card,
+.payslip-review-card {
+    margin-bottom: 1.25rem;
+}
+
+.payslip-review-header {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.payslip-review-header h2 {
+    margin-top: 0;
+    overflow-wrap: anywhere;
+}
+
+.payslip-expiry,
+.payslip-review-instruction {
+    color: var(--color-muted);
+}
+
+.payslip-evidence {
+    margin-block: 1rem;
+}
+
+.payslip-evidence summary {
+    min-height: 44px;
+    padding-block: 0.45rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.payslip-evidence pre {
+    max-height: 24rem;
+    overflow: auto;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    background: #f8fafb;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.payslip-flags,
+.payslip-unavailable {
+    margin-block: 1rem;
+    padding: 0.75rem 1rem;
+    border-inline-start: 0.25rem solid var(--color-accent-strong);
+    background: var(--color-accent-soft);
+    overflow-wrap: anywhere;
+}
+
+.payslip-flags h3 {
+    margin-block: 0 0.5rem;
+}
+
+.payslip-flags ul {
+    margin-block: 0;
+}
+
+.payslip-field-review,
+.payslip-component-row {
+    min-width: 0;
+    padding: 0.85rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.6rem;
+}
+
+.payslip-field-review {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.payslip-confirm-field {
+    display: flex;
+    min-width: 0;
+    min-height: 44px;
+    align-items: center;
+    gap: 0.6rem;
+    overflow-wrap: anywhere;
+}
+
+.payslip-confirm-field input {
+    width: 1.25rem;
+    min-width: 1.25rem;
+    min-height: 44px;
+    margin: 0;
+    accent-color: var(--color-accent);
+}
+
+.payslip-line-items {
+    display: grid;
+    min-width: 0;
+    gap: 0.8rem;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.6rem;
+}
+
+.payslip-component-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.payslip-source-delete-form {
+    margin-top: 1rem;
+}
+
 .other-income-period-card,
 .other-income-content-grid {
     margin-bottom: 1.25rem;
@@ -976,6 +1089,15 @@ button,
     }
 
     .budget-line {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .payslip-review-header {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .payslip-component-row {
         grid-template-columns: minmax(0, 1fr);
     }
 }

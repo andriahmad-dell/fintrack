@@ -38,6 +38,44 @@ class SalaryService
      */
     public function create(string $ownerId, array $input): IncomeRecord
     {
+        [$values, $components] = $this->prepareCreate($ownerId, $input);
+
+        return $this->repository->create($ownerId, $values, $components);
+    }
+
+    /**
+     * Persist within a caller-owned transaction for workflows that link salary
+     * creation to another aggregate.
+     *
+     * @param array<string, mixed> $input
+     */
+    public function createWithinTransaction(string $ownerId, array $input): IncomeRecord
+    {
+        [$values, $components] = $this->prepareCreate($ownerId, $input);
+
+        return $this->repository->createWithinTransaction($ownerId, $values, $components);
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{
+     *     array{
+     *         income_type: string,
+     *         source_id: ?string,
+     *         amount: string,
+     *         earning_period: string,
+     *         received_date: ?string,
+     *         source_name: ?string,
+     *         notes: ?string,
+     *         fiscal_year: ?int,
+     *         fiscal_quarter: ?int,
+     *         transaction_id: ?string
+     *     },
+     *     list<array{component_type: string, amount: string, notes: ?string}>
+     * }
+     */
+    private function prepareCreate(string $ownerId, array $input): array
+    {
         $this->assertId($ownerId, 'owner_id');
         $this->assertAllowedKeys($input, [
             'amount',
@@ -66,7 +104,7 @@ class SalaryService
         ];
         $components = $this->components($input['components'] ?? []);
 
-        return $this->repository->create($ownerId, $values, $components);
+        return [$values, $components];
     }
 
     /**

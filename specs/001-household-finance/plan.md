@@ -42,8 +42,12 @@ PHP version and compatibility remain **NEEDS CLARIFICATION**.
 **Primary Dependencies**: The application uses the PHP standard library.
 PHPUnit 11.5 is selected as a development-only test runner and is compatible
 with local PHP 8.3.36; Hostinger PHP compatibility remains **NEEDS
-CLARIFICATION**, and PHPUnit is not a production dependency. Any PDF/text/OCR
-dependency remains **NEEDS CLARIFICATION** pending explicit privacy decisions.
+CLARIFICATION**, and PHPUnit is not a production dependency. Payslip intake is
+specified as local-only: `smalot/pdfparser` `^2.15`, Poppler `pdftoppm`
+26.09.0, and Tesseract 5.4.0.20240606 with `eng`/`ind` are verified locally
+against synthetic inputs. Upload limits, Hostinger runtime/resource
+compatibility, and production storage/scheduling remain unverified; no remote
+provider or network fallback is permitted.
 The implemented shared shell uses plain CSS and vanilla JavaScript without a
 build pipeline; preserve that stack. No pre-existing PHP application source or
 front-end stack existed at project start. The initial SQL migration is not an
@@ -81,8 +85,8 @@ unresolved source row without truncation
 **Constraints**: IDR precision, exact reconciliation, private-data isolation,
 external private one-time SQL seed using the canonical schema plus manual
 post-cutover entry and reviewed payslip intake, no application CSV/Excel
-importer, no payslip transmission to a third party without an explicit
-privacy/provider decision, no bank credentials or bank integrations, masked
+importer, no payslip or extracted-text transmission to third parties, no
+network extraction fallback, no bank credentials or bank integrations, masked
 account identifiers, optional payslip-original retention, no native iOS/Android
 application, secure profile-photo handling, and single-count cash movements
 without changing Laragon's shared Apache settings, JEDA, or JEDA's database.
@@ -125,9 +129,9 @@ historical workbooks as one-time sources; bounded by the feature specification
 - [x] Historical data integrity: the external private seed targets canonical
   schema, is idempotent, reconciles cutover balances, and never creates app
   importer UI or unreviewed balancing entries.
-- [x] Payslip privacy: extracted fields and line items require review and
-  approval; original retention is optional and third-party processing requires
-  an explicit privacy/provider decision.
+- [x] Payslip privacy: extraction is local-only; extracted fields and line
+  items require owner review and approval; originals are deleted by default,
+  with explicit 30-day retention opt-in.
 - [x] Household and rental accounting: consumption quantities are unit-aware;
   rental deposits remain distinct from income and linked cash movements are
   never counted twice. Tenants have only an optional non-identifying alias,
@@ -171,7 +175,8 @@ src/
 ├── http/
 │   ├── controllers/
 │   │   ├── BillController.php
-│   │   └── ReportController.php
+│   │   ├── ReportController.php
+│   │   └── PayslipController.php
 │   ├── middleware/
 │   └── views/
 │       ├── bills.php
@@ -179,16 +184,21 @@ src/
 │       ├── profile/
 │       ├── accounts/
 │       ├── consumption/
-│       ├── payslips/
+│       ├── payslip-review.php
 │       └── rentals/
 ├── persistence/
 │   ├── BillRepository.php
 │   ├── ReportRepository.php
+│   ├── PayslipReviewRepository.php
 │   └── migrations/
 │       ├── 001_initial_schema.sql
 │       ├── 003_bills.sql
+│       ├── 004_payslip_review.sql
 │       └── 010_report_periods.sql
 └── support/
+
+bin/
+└── purge-expired-payslips.php
 
 public/
 ├── assets/
@@ -199,14 +209,23 @@ public/
 
 tests/
 ├── unit/
-│   └── finance/
-│       ├── BillTest.php
-│       └── BillSeriesTest.php
+│   ├── finance/
+│   │   ├── BillTest.php
+│   │   └── BillSeriesTest.php
+│   └── payslips/
+│       ├── PayslipExtractionTest.php
+│       └── PayslipUnavailableExtractionTest.php
 ├── integration/
-│   └── BillWorkflowTest.php
+│   ├── BillWorkflowTest.php
+│   ├── PayslipReviewWorkflowTest.php
+│   ├── PayslipApprovalIdempotencyTest.php
+│   ├── PayslipExpiryWorkflowTest.php
+│   └── PayslipReviewResponsiveTest.php
 ├── contract/
-│   └── BillContractTest.php
+│   ├── BillContractTest.php
+│   └── PayslipReviewContractTest.php
 ├── security/
+│   └── PayslipPrivacyTest.php
 └── fixtures/
     └── seeds/  # synthetic fixtures only
 ```
@@ -222,8 +241,18 @@ JavaScript assets without a build pipeline. Separate domain areas
 will own payslip review, consumption, and rental records while linking each
 monetary movement to one canonical income/expense/transaction record for
 reporting. The external seed writes directly to the canonical schema and
-retains stable source keys and payload hashes on seedable records; no app
+retains stable source keys and payload hashes on seedable records; no workbook
 upload/parser/mapping/approval interface or importer permission is created.
+Payslip source files, extracted text, and rasterized intermediates remain
+private outside the web root. Payslip approval locks the owner-scoped review
+and atomically persists salary, components, and its unique salary link while
+scrubbing draft payload columns. Every review read, edit, and approval enforces
+the pending review's `draft_expires_at` in application logic; an already
+approved retry returns its existing salary link. The cleanup command scrubs
+expired database payloads and retries file deletion but does not determine
+validity.
+Production uploads remain disabled until Hostinger's local extraction and
+scheduled-cleanup capabilities are verified.
 One shared account-balance calculation accepts a confirmed balance anchor and
 date range. Historical snapshot intervals are reconciled from the prior
 confirmed snapshot through the target snapshot's end-of-day using posted,
@@ -268,9 +297,13 @@ decisions:
 - Local PHP 8.3.36, `pdo_mysql`, and a read-only TCP connection to the local
   MySQL 8.4.3 test schema are verified. Synthetic migration/seed/cutover checks
   remain required; Hostinger runtime compatibility is unresolved.
-- Payslip extraction/OCR engine, supported formats/size, confidence thresholds,
-  provider, privacy decision, and original retention policy: unresolved; no
-  third-party transmission is permitted until an explicit decision is recorded.
+- Payslip policy and local parser/OCR verification are recorded in
+  `research.md`; Hostinger parser/OCR, private-storage, and scheduled-cleanup
+  compatibility remain unverified. Production upload must remain disabled
+  until those Hostinger capabilities are verified.
+- `004_payslip_review.sql` and `fintrack_t011_payslip_test` are proposed
+  verification targets only and require separate approval before provisioning
+  or use. Do not touch t009, t010, or the application database.
 - Standard consumption units and conversion rules: unresolved; incompatible
   units must not be compared or silently converted.
 - Whether rental inventory may grow beyond one house and one apartment:

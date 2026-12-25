@@ -395,59 +395,124 @@ exposes a period basis and underlying records.
 
 ## Phase 10: User Story 12 - Review Payslip Salary Updates (Priority: P1)
 
-**Goal**: Support manual salary entry and future PDF/image payslip extraction,
-with confidence/unknown-field review, user correction/approval, optional
-original retention, and no unapproved third-party transmission.
+**Goal**: Preserve manual salary entry and add local-only payslip intake with
+reviewed approval, private source handling, bounded optional original retention,
+and retryable expiry cleanup.
 
-**Independent Test**: Submit changing payslip layouts and line items, review
-source text and confidence flags, correct and approve values, then verify only
-approved salary records persist and retention/privacy choices are respected.
+**Independent Test**: Submit synthetic payslips with changing layouts and line
+items, review evidence and flags, correct and approve, then verify exact
+same-owner salary persistence, idempotent approval, and the source lifecycle.
 
-- [ ] T082 [US12] Resolve supported PDF/image formats, extraction engine,
-  confidence-review threshold, provider/privacy decision, and original
-  retention policy in `specs/001-household-finance/research.md`; prohibit
-  third-party transmission absent explicit approval
-- [ ] T083 [P] [US12] Unit-test extraction provenance, variable layouts,
-  line-item mapping, low-confidence, and unknown-field behavior in
+Supplemental tasks T157-T161 use new IDs so no existing task identifiers are
+renumbered.
+
+- [X] T082 [US12] Document approved payslip formats, local extraction/OCR
+  policy, meaningful-score threshold, fail-closed behavior, no-transmission
+  privacy boundary, 24-hour draft expiry and database payload scrubbing,
+  deadline enforcement independent of cleanup, optional 30-day original
+  retention, approval idempotency, and unverified runtime prerequisites in
+  `specs/001-household-finance/research.md`
+- [X] T083 [P] [US12] Unit-test extraction provenance, variable layouts,
+  line-item mapping, meaningful scores below 90%, missing/unscored/unknown/
+  ambiguous fields, and absence of invented scores in
   `tests/unit/payslips/PayslipExtractionTest.php`
-- [ ] T084 [P] [US12] Security-test payslip-draft cross-user read/write denial,
-  an own-record positive control, unchanged data after denied writes,
-  authorization, private temporary storage, optional retention, and no
-  external transmission without an explicit provider decision in
+- [X] T084 [P] [US12] Security-test two-owner isolation across draft reads,
+  writes, approval, and source access; an own-record positive control;
+  unchanged data after denied writes; private storage; retention; and no
+  outbound transmission in
   `tests/security/PayslipPrivacyTest.php`
-- [ ] T085 [P] [US12] Contract-test upload, review/correction, approval, and
-  original deletion in `tests/contract/PayslipReviewContractTest.php`
-- [ ] T086 [P] [US12] Integration-test manual salary compatibility, no-save
-  before approval, corrected component persistence, and cleanup in
-  `tests/integration/PayslipReviewWorkflowTest.php`
-- [ ] T087 [US12] Implement `PayslipReview` using `data-model.md` fields
-  `PayslipReview.id`, `PayslipReview.owner_id`, `PayslipReview.file_name`,
-  `PayslipReview.file_hash`,
+- [X] T085 [P] [US12] Contract-test supported upload limits, derived review
+  states, owner correction, explicit approval, repeated-approval response,
+  source deletion, deletion failure, and disabled-upload response. Verify
+  `GET` hides/scrubs and `PUT`/approval reject pending drafts at
+  `now >= draft_expires_at` before cleanup runs; verify an approved retry still
+  returns its salary link in
+  `tests/contract/PayslipReviewContractTest.php`
+- [X] T086 [P] [US12] Integration-test manual salary compatibility, no-save
+  before approval, corrected component persistence, owner isolation, deadline
+  denial with late cleanup, scrubbing of `PayslipReview.file_name`,
+  `PayslipReview.file_hash`, `PayslipReview.extracted_fields`,
+  `PayslipReview.line_items`, `PayslipReview.reviewed_fields`,
+  `PayslipReview.confidence_by_field`, `PayslipReview.unknown_fields`,
+  `PayslipReview.corrections`, and `PayslipReview.source_text_reference` on
+  expiry/approval, source cleanup, and unchanged data after denied writes in
+  `tests/integration/PayslipReviewWorkflowTest.php`; use synthetic fixtures
+  only and run database checks only against a separately approved isolated
+  target
+- [X] T157 [P] [US12] Integration-test repeated and concurrent approval:
+  verify the same existing salary record is returned and exactly one salary,
+  component set, and review link persist, including retry after the original
+  draft deadline. Verify a still-pending review cannot be edited or approved
+  at `now >= draft_expires_at` when scheduled cleanup is delayed in
+  `tests/integration/PayslipApprovalIdempotencyTest.php`; use synthetic
+  fixtures and only a separately approved isolated target
+- [X] T158 [P] [US12] Test unavailable/failed local extraction with a test
+  double; verify no salary save, no network fallback, and continued manual
+  salary entry in `tests/unit/payslips/PayslipUnavailableExtractionTest.php`
+- [X] T159 [P] [US12] Verify the actual payslip review page in the local
+  integrated browser with synthetic data at 375x812 and 1366x768 CSS pixels;
+  confirm logical keyboard navigation, visible focus, associated labels,
+  accessible errors, readable controls, keyboard correction and explicit
+  approval, and no horizontal page overflow.
+- [X] T087 [US12] Implement `PayslipReview` using `data-model.md` fields
+  `PayslipReview.id`, `PayslipReview.owner_id`,
+  `PayslipReview.salary_record_id`, `PayslipReview.file_name`,
+  `PayslipReview.file_hash`, `PayslipReview.source_file_reference`,
   `PayslipReview.source_retention_choice`, `PayslipReview.extraction_status`,
   `PayslipReview.extracted_fields`, `PayslipReview.line_items`,
   `PayslipReview.reviewed_fields`, `PayslipReview.confidence_by_field`,
   `PayslipReview.unknown_fields`, `PayslipReview.corrections`,
-  `PayslipReview.approval_status`, `PayslipReview.source_text_reference`,
-  `PayslipReview.created_at`, `PayslipReview.approved_at`, and
+  `PayslipReview.approval_status`, `PayslipReview.source_status`,
+  `PayslipReview.source_text_reference`, `PayslipReview.created_at`,
+  `PayslipReview.draft_expires_at`, `PayslipReview.approved_at`, and
   `PayslipReview.retention_expires_at` in
   `src/domain/payslips/PayslipReview.php` and
-  `src/persistence/migrations/004_payslip_review.sql`
-- [ ] T088 [US12] Implement extraction behind the approved privacy/provider
-  boundary and preserve source text and field confidence in
+  `src/persistence/migrations/004_payslip_review.sql`; keep the migration and
+  `fintrack_t011_payslip_test` as proposed verification targets only
+- [X] T160 [US12] Implement owner-scoped `PayslipReviewRepository` reads and
+  writes, review locking, an atomic expiry-and-scrub operation, and the unique
+  same-owner salary link in `src/persistence/PayslipReviewRepository.php`;
+  provide transaction-compatible persistence for atomic approval without
+  nesting the existing salary repository transaction
+- [X] T088 [US12] Implement local extraction: embedded PDF text first, local
+  Poppler rasterization for scanned PDFs, and Tesseract OCR (`eng`, `ind`) for
+  scans/images. Preserve evidence and native confidence; fail closed without
+  network fallback in
   `src/domain/payslips/PayslipExtractionService.php`
-- [ ] T089 [US12] Implement user correction, explicit approval, and creation of
-  salary/component records only after approval in
+- [X] T089 [US12] Implement user correction, explicit approval, and creation of
+  salary/component records only after approval; under the review lock, return
+  an existing approved link before checking expiry, otherwise reject and scrub
+  at `now >= draft_expires_at`. Atomically persist salary, components, the
+  unique review link, and removal of draft payload columns in
   `src/domain/payslips/PayslipReviewService.php`
-- [ ] T090 [US12] Implement private temporary-file validation and user-selected
-  original retention/deletion in `src/domain/payslips/PayslipFileService.php`
-- [ ] T091 [US12] Add owner-scoped payslip upload, review, approval, and source
-  deletion routes in `src/http/controllers/PayslipController.php`
-- [ ] T092 [US12] Add manual/payslip choice, extraction review, confidence and
-  unknown-field correction, approval, and retention controls in
+- [X] T090 [US12] Implement private temporary-file validation and user-selected
+  original retention/deletion, post-approval text/intermediate purge, owner
+  deletion, and retryable file-removal failure; coordinate with the repository
+  expiry scrub in
+  `src/domain/payslips/PayslipFileService.php`
+- [X] T161 [US12] Add an idempotent expiry cleanup command for unapproved
+  drafts and opted-in originals, test 24-hour/30-day expiry and retryable
+  deletion. Assert expired drafts have cleared payload fields and no salary
+  link; approved reviews have cleared payload fields while salary records and
+  `salary_record_id` remain. Verify routes reject expired drafts before this
+  command runs; the scheduler performs purging/retries, not the validity
+  decision. Verify invocation with a temporary local Windows Task
+  Scheduler task in `bin/purge-expired-payslips.php` and
+  `tests/integration/PayslipExpiryWorkflowTest.php`; production scheduling
+  remains gated on Hostinger verification
+- [X] T091 [US12] Add owner-scoped payslip upload, review, approval, and source
+  deletion routes in `src/http/controllers/PayslipController.php`; keep
+  production uploads disabled until Hostinger extraction and scheduled-cleanup
+  capabilities are verified
+- [X] T092 [US12] Add manual/payslip choice, extraction review, confidence and
+  unknown/unscored-field correction, explicit approval, and retention controls
+  in the responsive, keyboard-accessible view
   `src/http/views/payslip-review.php`
 
 **Checkpoint**: Payslip-derived salary is saved only after user review and
-approval; original-file retention and provider use honor explicit decisions.
+explicit owner approval; local-only processing, ownership, idempotency, expiry,
+and source-retention rules are verified. Production uploads remain disabled
+until Hostinger extraction and scheduling compatibility are verified.
 
 ---
 
@@ -821,8 +886,13 @@ available without double-counting linked cash movements.
 - US8: uses income records from US3/US4 and contributions from US9.
 - US9: independent after Foundational; integrates with US8.
 - US11: independent after Foundational; uses shared authentication primitives.
-- US12: uses US3 salary/component records; extraction implementation waits for
-  the documented OCR and privacy/provider decision.
+- US12: reuses US3 salary/component rules. T082 records the resolved local-only
+  policy; runtime compatibility remains a production gate. T160 depends on
+  T087, T089 depends on T160, and T161 depends on T090/T160. T157 is executed
+  after T089/T160, T158 after T088, and T159 after T092. T157-T159 provide
+  approval-concurrency, fail-closed extraction, and responsive/keyboard
+  coverage. T086/T157 database checks use synthetic fixtures and require
+  separate approval before provisioning or using the proposed t011 target.
 - US13: uses shared transaction/bill links and integrates with US6 reports;
   incompatible units are not compared.
 - US14: uses shared account/income/expense reporting concepts and integrates
@@ -903,7 +973,8 @@ relevant source-layout and privacy decisions are recorded.
 
 ## Notes
 
-- Tasks use exact file paths and sequential task IDs.
+- Tasks use exact file paths and stable IDs; supplemental T157-T161 preserve
+  earlier identifiers and are listed with Phase 10.
 - [P] tasks are parallelizable across different files.
 - Story labels are present only in user-story phases.
 - Data-model constraints are cited with exact `Entity.field` references.

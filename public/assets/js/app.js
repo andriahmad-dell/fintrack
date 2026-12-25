@@ -784,4 +784,307 @@
             }
         });
     });
+
+    document.querySelectorAll('[data-payslip-upload-form]').forEach((form) => {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+
+        const status = form.querySelector('[data-payslip-upload-status]');
+        const error = form.querySelector('[data-payslip-upload-error]');
+
+        if (!(status instanceof HTMLElement) || !(error instanceof HTMLElement)) {
+            throw new Error('The payslip upload controls are incomplete.');
+        }
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            error.hidden = true;
+            error.textContent = '';
+            status.textContent = 'Uploading to private local review...';
+            const submitButton = form.querySelector('button[type="submit"]');
+            const formData = new FormData(form);
+            const csrfToken = formData.get('_csrf');
+
+            if (submitButton instanceof HTMLButtonElement) {
+                submitButton.disabled = true;
+            }
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-CSRF-Token': typeof csrfToken === 'string' ? csrfToken : '',
+                    },
+                    body: formData,
+                });
+                const result = await response.json();
+
+                if (!response.ok) {
+                    error.textContent = `Error: ${result.error?.message ?? 'The payslip could not be uploaded.'}`;
+                    error.hidden = false;
+                    error.focus();
+                    status.textContent = '';
+                    return;
+                }
+
+                window.location.assign(response.headers.get('Location') ?? '/payslips');
+            } catch {
+                error.textContent = 'Error: The payslip could not be uploaded. Check the connection and try again.';
+                error.hidden = false;
+                error.focus();
+                status.textContent = '';
+            } finally {
+                if (submitButton instanceof HTMLButtonElement) {
+                    submitButton.disabled = false;
+                }
+            }
+        });
+    });
+
+    document.querySelectorAll('[data-payslip-review-form]').forEach((form) => {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+
+        const status = form.querySelector('[data-payslip-review-status]');
+        const error = form.querySelector('[data-payslip-review-error]');
+
+        if (!(status instanceof HTMLElement) || !(error instanceof HTMLElement)) {
+            throw new Error('The payslip review controls are incomplete.');
+        }
+
+        form.querySelectorAll('[data-review-value], [data-review-component]').forEach((control) => {
+            if (!(control instanceof HTMLInputElement)) {
+                return;
+            }
+
+            const componentIndex = control.dataset.reviewComponent;
+            const field = componentIndex === undefined
+                ? control.dataset.reviewValue
+                : `components.${componentIndex}.${control.dataset.reviewComponentField}`;
+
+            if (typeof field !== 'string') {
+                return;
+            }
+
+            const checkbox = Array.from(form.querySelectorAll('input[name="reviewed_fields[]"]'))
+                .find((candidate) => candidate instanceof HTMLInputElement && candidate.value === field);
+
+            control.addEventListener('input', () => {
+                if (checkbox instanceof HTMLInputElement) {
+                    checkbox.checked = false;
+                }
+            });
+        });
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            error.hidden = true;
+            error.textContent = '';
+            status.textContent = 'Saving reviewed values...';
+            const formData = new FormData(form);
+            const csrfToken = formData.get('_csrf');
+            const corrections = {};
+            const reviewedFields = formData.getAll('reviewed_fields[]').filter(
+                (field) => typeof field === 'string'
+            );
+
+            form.querySelectorAll('[data-review-value]').forEach((control) => {
+                if (
+                    control instanceof HTMLInputElement
+                    && typeof control.dataset.reviewValue === 'string'
+                ) {
+                    corrections[control.dataset.reviewValue] = control.value;
+                }
+            });
+
+            const componentRows = new Map();
+            form.querySelectorAll('[data-review-component]').forEach((control) => {
+                if (
+                    !(control instanceof HTMLInputElement)
+                    || typeof control.dataset.reviewComponent !== 'string'
+                    || typeof control.dataset.reviewComponentField !== 'string'
+                ) {
+                    return;
+                }
+
+                const index = Number(control.dataset.reviewComponent);
+
+                if (!Number.isInteger(index) || index < 0 || index > 99) {
+                    return;
+                }
+
+                const component = componentRows.get(index) ?? {};
+                component[control.dataset.reviewComponentField] = control.value;
+                componentRows.set(index, component);
+            });
+
+            if (componentRows.size > 0) {
+                corrections.components = Array.from(componentRows.entries())
+                    .sort(([left], [right]) => left - right)
+                    .map(([, component]) => component);
+            }
+
+            const submitButton = form.querySelector('button[type="submit"]');
+
+            if (submitButton instanceof HTMLButtonElement) {
+                submitButton.disabled = true;
+            }
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'PUT',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': typeof csrfToken === 'string' ? csrfToken : '',
+                    },
+                    body: JSON.stringify({
+                        corrections,
+                        reviewed_fields: reviewedFields,
+                    }),
+                });
+                const result = await response.json();
+
+                if (!response.ok) {
+                    error.textContent = `Error: ${result.error?.message ?? 'The review could not be saved.'}`;
+                    error.hidden = false;
+                    error.focus();
+                    status.textContent = '';
+                    return;
+                }
+
+                status.textContent = 'Review saved. Approve only after checking every value.';
+            } catch {
+                error.textContent = 'Error: The review could not be saved. Check the connection and try again.';
+                error.hidden = false;
+                error.focus();
+                status.textContent = '';
+            } finally {
+                if (submitButton instanceof HTMLButtonElement) {
+                    submitButton.disabled = false;
+                }
+            }
+        });
+    });
+
+    document.querySelectorAll('[data-payslip-approval-form]').forEach((form) => {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+
+        const status = form.querySelector('[data-payslip-approval-status]');
+        const error = form.querySelector('[data-payslip-approval-error]');
+
+        if (!(status instanceof HTMLElement) || !(error instanceof HTMLElement)) {
+            throw new Error('The payslip approval controls are incomplete.');
+        }
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            error.hidden = true;
+            error.textContent = '';
+            const formData = new FormData(form);
+            const csrfToken = formData.get('_csrf');
+            const confirmed = formData.get('confirmed') === '1';
+            status.textContent = 'Saving approved salary...';
+            const submitButton = form.querySelector('button[type="submit"]');
+
+            if (submitButton instanceof HTMLButtonElement) {
+                submitButton.disabled = true;
+            }
+
+            let approved = false;
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': typeof csrfToken === 'string' ? csrfToken : '',
+                    },
+                    body: JSON.stringify({ confirmed }),
+                });
+                const result = await response.json();
+
+                if (!response.ok) {
+                    error.textContent = `Error: ${result.error?.message ?? 'The salary could not be approved.'}`;
+                    error.hidden = false;
+                    error.focus();
+                    status.textContent = '';
+                    return;
+                }
+
+                status.textContent = result.source_cleanup_pending
+                    ? 'Salary saved. Private source cleanup is pending and will be retried.'
+                    : 'Salary saved. The approved record is available in manual salary review.';
+                approved = true;
+            } catch {
+                error.textContent = 'Error: The salary could not be approved. Check the connection and try again.';
+                error.hidden = false;
+                error.focus();
+                status.textContent = '';
+            } finally {
+                if (submitButton instanceof HTMLButtonElement && !approved) {
+                    submitButton.disabled = false;
+                }
+            }
+        });
+    });
+
+    document.querySelectorAll('[data-payslip-source-delete-form]').forEach((form) => {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+
+        const status = form.querySelector('[data-payslip-source-status]');
+
+        if (!(status instanceof HTMLElement)) {
+            throw new Error('The payslip source-removal status is missing.');
+        }
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const formData = new FormData(form);
+            const csrfToken = formData.get('_csrf');
+            const submitButton = form.querySelector('button[type="submit"]');
+
+            if (submitButton instanceof HTMLButtonElement) {
+                submitButton.disabled = true;
+            }
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'DELETE',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-CSRF-Token': typeof csrfToken === 'string' ? csrfToken : '',
+                    },
+                });
+
+                if (!response.ok) {
+                    const result = await response.json();
+                    status.textContent = `Error: ${result.error?.message ?? 'The source could not be deleted.'}`;
+                    return;
+                }
+
+                status.textContent = 'Original and source evidence deleted.';
+                form.remove();
+                document.querySelector('.payslip-evidence')?.remove();
+            } catch {
+                status.textContent = 'Error: The source could not be deleted. Check the connection and retry.';
+            } finally {
+                if (submitButton instanceof HTMLButtonElement) {
+                    submitButton.disabled = false;
+                }
+            }
+        });
+    });
 })();

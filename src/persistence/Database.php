@@ -141,6 +141,11 @@ final class Database
         }
     }
 
+    public function isInTransaction(): bool
+    {
+        return $this->pdo->inTransaction();
+    }
+
     private function setAttribute(int $attribute, mixed $value): void
     {
         if (!$this->pdo->setAttribute($attribute, $value)) {
