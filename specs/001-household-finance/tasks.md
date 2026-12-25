@@ -364,29 +364,29 @@ and drill-down.
 **Independent Test**: Create records across months and verify every report total
 exposes a period basis and underlying records.
 
-- [ ] T072 [P] [US6] Unit-test report period and date-basis selection in
+- [X] T072 [P] [US6] Unit-test report period and date-basis selection in
   `tests/unit/reports/ReportPeriodTest.php`
-- [ ] T073 [P] [US6] Unit-test report totals and planned-versus-actual separation
+- [X] T073 [P] [US6] Unit-test report totals and planned-versus-actual separation
   in `tests/unit/reports/ReportTotalsTest.php`
-- [ ] T074 [P] [US6] Contract-test report and drill-down endpoints in
+- [X] T074 [P] [US6] Contract-test report and drill-down endpoints in
   `tests/contract/ReportContractTest.php`
-- [ ] T075 [P] [US6] Integration-test monthly, ranged, and annual report
+- [X] T075 [P] [US6] Integration-test monthly, ranged, and annual report
   consistency in `tests/integration/ReportWorkflowTest.php`
-- [ ] T076 [US6] Implement `ReportPeriod` constraints from data-model.md:
+- [X] T076 [US6] Implement `ReportPeriod` constraints from data-model.md:
   `ReportPeriod.id`, `ReportPeriod.owner_id`, `ReportPeriod.period_type`,
   `ReportPeriod.start_date`,
   `ReportPeriod.end_date`, and `ReportPeriod.date_basis` in
   `src/domain/reports/ReportPeriod.php` and
   `src/persistence/migrations/010_report_periods.sql`
-- [ ] T077 [US6] Implement report aggregation and drill-down service in
+- [X] T077 [US6] Implement report aggregation and drill-down service in
   `src/domain/reports/ReportService.php`
-- [ ] T078 [US6] Implement report controller routes in
+- [X] T078 [US6] Implement report controller routes in
   `src/http/controllers/ReportController.php`
-- [ ] T079 [US6] Add responsive dashboard, comparison, and annual report views
+- [X] T079 [US6] Add responsive dashboard, comparison, and annual report views
   in `src/http/views/reports.php`
-- [ ] T080 [US6] Add report persistence queries and underlying-record links in
+- [X] T080 [US6] Add report persistence queries and underlying-record links in
   `src/persistence/ReportRepository.php`
-- [ ] T081 [US6] Add report accessibility and mobile-readability tests in
+- [X] T081 [US6] Add report accessibility and mobile-readability tests in
   `tests/integration/ReportResponsiveTest.php`
 
 **Checkpoint**: User Story 6 is independently functional and testable.

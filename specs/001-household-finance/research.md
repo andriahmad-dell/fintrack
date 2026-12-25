@@ -412,3 +412,63 @@ The synthetic migration/seed/cutover validation task remains required despite
 the successful read-only connection probe. Hostinger-specific facts must be
 verified before deployment choices rely on them. The absence of these facts is
 not permission to guess.
+
+## Phase 9 Reports Verification
+
+The reports implementation covers currently persisted income, bill, budget,
+transaction, and balance-snapshot records. It supports monthly, annual, and
+inclusive custom-range periods; explicit income and bill date bases; exact IDR
+totals; planned-versus-actual separation; previous-period comparison; and
+owner-scoped drill-down. Transfer, card-payment, and void transactions remain
+excluded from cash-flow totals. Due-date bills are counts because the Bill
+model does not save an expected amount. The period validator enforces the
+MySQL `DATE` lower bound (year 1000) before storing a selection.
+
+The final focused reports suite passed **11 tests and 86 assertions**. The
+opt-in `ReportWorkflowTest` was skipped because its isolated t010 configuration
+is unavailable. The full PHPUnit suite passed **116 tests and 607 assertions**
+with **6 skipped**: the account, bill, budget, other-income, report, and salary
+MySQL workflows. No real MySQL report query or report fixture write was run.
+
+Composer validation and configured PHP lint passed; Composer validation retains
+the existing warning that no license is specified. `node --check
+public/assets/js/app.js` and `git diff --check` passed. The repository-wide
+`composer run format:check` still reports **16 unrelated existing files** in
+the income-source, other-income, shared-layout, salary-fixture, and finance
+test areas; it reports no remaining formatting changes in the Phase 9 report
+files. Only Phase 9 files were formatted.
+
+The synthetic reports fixture was exercised in VS Code integrated Chromium 150.
+At 375x812, monthly, custom-range, and annual report views used one column with
+no horizontal overflow; the custom-range income/bill date bases and period were
+preserved in drill-down and its return link. At 1366x768, the report used two
+columns with no horizontal overflow. Report filters had associated labels and
+44px or larger targets. Keyboard checks confirmed visible focus, Enter
+activation of the navigation toggle, Escape closure with focus returned to the
+toggle, and onward focus to the labeled period field. These checks used only
+synthetic fixture data and do not establish app-wide accessibility compliance.
+
+For a read-only database preflight, `.env.testing` was loaded locally without
+displaying credentials. The connection resolved to Laragon MySQL 8.4.3 on
+`localhost:3306`, schema `fintrack_t009_test`, account
+`fintrack_test@localhost`, and active role `NONE`. Grants were global `USAGE`
+plus `ALL PRIVILEGES` scoped only to `fintrack_t009_test`, without grant option.
+The listener was the local Laragon `mysqld.exe`. No database writes or DDL were
+performed, and `010_report_periods.sql` was not applied. The report-only
+integration settings are absent: `FINTRACK_REPORT_MYSQL_INTEGRATION`,
+`FINTRACK_REPORT_DB_HOST`, `FINTRACK_REPORT_DB_PORT`,
+`FINTRACK_REPORT_DB_DATABASE`, `FINTRACK_REPORT_DB_USERNAME`,
+`FINTRACK_REPORT_DB_PASSWORD`, and `FINTRACK_REPORT_DB_CHARSET`.
+
+To test the migration without changing the existing t009 schema or disrupting
+earlier integration checks, provision a separate empty `fintrack_t010_test`
+schema and dedicated `fintrack_t010_test@localhost` account with privileges
+limited to that schema, no active roles, and no grant option. Apply
+`001_initial_schema.sql`, `003_bills.sql`, then `010_report_periods.sql` only
+there; inspect the resulting tables, indexes, foreign keys, and InnoDB storage.
+Then run `ReportWorkflowTest` with its `FINTRACK_REPORT_MYSQL_INTEGRATION` flag
+and `FINTRACK_REPORT_DB_*` settings. Keep `.env.testing` and the existing
+`FINTRACK_MYSQL_INTEGRATION` workflows pointed at their verified t009 target.
+T075 (real workflow consistency) and T080 (repository-query verification)
+remain open until this separate database gate passes. T076's model and migration
+implementation is present and unit-tested, but the migration remains unapplied.

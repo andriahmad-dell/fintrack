@@ -360,9 +360,22 @@ require an explicit scope decision.
 
 ### ReportPeriod
 
-- `id`, `owner_id`, `period_type`, `start_date`, `end_date`, `date_basis`
-- Date bases: due date, payment date, earning period, received date, or
-  snapshot date.
+- `id`, `owner_id`, `period_type`, `start_date`, `end_date`, `date_basis`,
+  `income_basis`, `bill_basis`
+- `period_type`: monthly, range, or annual. Monthly periods begin on the first
+  day and end on the last day of one calendar month; annual periods run from
+  January 1 through December 31; custom range endpoints are inclusive and
+  ordered.
+- `date_basis` is `source_specific`: transaction date for posted cash
+  movements, budget month for planned/linked actual amounts, and snapshot date
+  for balances. `income_basis` selects `earning_period` or `received_date`;
+  `bill_basis` selects `due_date` or `payment_date`.
+- A saved report selection is unique per owner, period type, date bounds, and
+  source-specific income/bill selectors. Every report and drill-down query is
+  owner-scoped.
+- The current Bill model has no due-amount field. Due-date reports can count
+  matching bills but must not invent an IDR amount; payment-date reports sum
+  saved `actual_amount` values for paid bills.
 - Rental reports distinguish rent due date from receipt date and cost-incurred
   date from payment date; consumption reports expose period and compatible unit.
 - Cutover reconciliation reports the account cutoff date, reference balance,

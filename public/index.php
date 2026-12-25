@@ -8,10 +8,12 @@ use FinTrack\Domain\Finance\BillService;
 use FinTrack\Domain\Finance\IncomeSourceService;
 use FinTrack\Domain\Finance\OtherIncomeService;
 use FinTrack\Domain\Finance\SalaryService;
+use FinTrack\Domain\Reports\ReportService;
 use FinTrack\Http\Controllers\AccountController;
 use FinTrack\Http\Controllers\BillController;
 use FinTrack\Http\Controllers\BudgetController;
 use FinTrack\Http\Controllers\OtherIncomeController;
+use FinTrack\Http\Controllers\ReportController;
 use FinTrack\Http\Controllers\SalaryController;
 use FinTrack\Http\Middleware\AuthMiddleware;
 use FinTrack\Http\Middleware\SecurityMiddleware;
@@ -22,6 +24,7 @@ use FinTrack\Persistence\BillRepository;
 use FinTrack\Persistence\Database;
 use FinTrack\Persistence\IncomeSourceRepository;
 use FinTrack\Persistence\OtherIncomeRepository;
+use FinTrack\Persistence\ReportRepository;
 use FinTrack\Persistence\SalaryRepository;
 use FinTrack\Support\ErrorHandler;
 use FinTrack\Support\HttpException;
@@ -80,12 +83,16 @@ try {
     $accountRepository = new AccountRepository($database);
     $accountService = new AccountService($accountRepository);
     $accountController = new AccountController($accountService, $authMiddleware);
+    $reportRepository = new ReportRepository($database);
+    $reportService = new ReportService($reportRepository);
+    $reportController = new ReportController($reportService, $authMiddleware);
     $router = new Router($errorHandler, $securityMiddleware);
     $controller->registerRoutes($router);
     $billController->registerRoutes($router);
     $salaryController->registerRoutes($router);
     $otherIncomeController->registerRoutes($router);
     $accountController->registerRoutes($router);
+    $reportController->registerRoutes($router);
     $response = $router->dispatch(
         $method,
         (string) ($_SERVER['REQUEST_URI'] ?? '/'),

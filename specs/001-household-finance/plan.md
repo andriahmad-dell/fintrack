@@ -25,6 +25,15 @@ extensions, resource limits, and Hostinger capabilities have been separated
 into verified local facts and unresolved target-hosting constraints rather than
 assumed.
 
+The Phase 9 report implementation covers currently persisted income, bill,
+budget, transaction, and balance-snapshot records. It uses source-specific
+date bases, exact IDR totals, owner-scoped drill-down, and migration
+`010_report_periods.sql` on a separately provisioned local test schema; it
+does not migrate the existing Phase 8 test schema. Goals, contributions,
+rentals, and consumption remain dependent report sections until their source
+stories are implemented. The current Bill schema has no expected due amount,
+so due-date results report counts rather than fabricated IDR totals.
+
 ## Technical Context
 
 **Language/Version**: PHP 8.3.36 is verified locally in Laragon; Hostinger's
@@ -152,17 +161,21 @@ src/
 │   │   ├── Bill.php
 │   │   ├── BillSeries.php
 │   │   └── BillService.php
+│   ├── reports/
+│   │   ├── ReportPeriod.php
+│   │   └── ReportService.php
 │   ├── consumption/
 │   ├── payslips/
 │   ├── rentals/
-│   ├── reports/
 │   └── zakat/
 ├── http/
 │   ├── controllers/
-│   │   └── BillController.php
+│   │   ├── BillController.php
+│   │   └── ReportController.php
 │   ├── middleware/
 │   └── views/
 │       ├── bills.php
+│       ├── reports.php
 │       ├── profile/
 │       ├── accounts/
 │       ├── consumption/
@@ -170,9 +183,11 @@ src/
 │       └── rentals/
 ├── persistence/
 │   ├── BillRepository.php
+│   ├── ReportRepository.php
 │   └── migrations/
 │       ├── 001_initial_schema.sql
-│       └── 003_bills.sql
+│       ├── 003_bills.sql
+│       └── 010_report_periods.sql
 └── support/
 
 public/

@@ -245,6 +245,14 @@ that every displayed total has an explicit basis and can be drilled down.
    cutover-date opening balance and only posted transactions strictly after
    cutover change that balance.
 
+For the report implementation phase, reportable sources are limited to
+canonical records already implemented. Goals, contributions, rentals, and
+consumption remain required report sections when their source stories are
+implemented; their absence in an earlier checkpoint does not satisfy the
+complete dashboard acceptance criteria. Since the current bill record does not
+store an expected due amount, due-date bill results show a count rather than an
+invented monetary total.
+
 ---
 
 ### User Story 7 - Create and Track a Financial Goal (Priority: P2)

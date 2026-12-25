@@ -165,8 +165,32 @@ responses never include password values or secrets.
 
 ## Reports and Goals
 
-- `GET /reports?period=...&basis=...` returns totals and drill-down links.
-- `GET /reports/{id}/records` returns underlying saved records.
+- `GET /dashboard` and `GET /reports` render the owner-scoped report view.
+  `period` is `YYYY-MM`, `YYYY`, or the inclusive range
+  `YYYY-MM-DD..YYYY-MM-DD`; an omitted period selects the current month.
+  `income_basis` is `earning_period` (default) or `received_date`, and
+  `bill_basis` is `due_date` (default) or `payment_date`. The response labels
+  each total with its canonical source basis and provides owner-scoped
+  drill-down links.
+- Transaction reports use posted income/expense transaction dates; transfers,
+  card payments, and void transactions are excluded from cash-flow and actual
+  spending totals. Budget plans and linked actuals use the full calendar
+  months touched by the selected period; variance is planned minus actual.
+  Income uses the selected income basis, bills use the selected bill basis,
+  and snapshots use snapshot date. Due-date bill results are counts because
+  the current Bill model does not persist an amount due; payment-date amounts
+  use paid bills' saved `actual_amount`.
+- `GET /reports/{id}/records?metric=...` returns the saved
+  underlying records for the selected report and metric. The report ID is
+  resolved together with the authenticated owner; a foreign owner's ID
+  returns the normal not-found response. Supported metrics are income,
+  actual spending, budget planned, budget actual, net cash flow, category
+  spending, bills, and snapshots. Navigation links may repeat the non-financial
+  period and basis selectors for a return link; the server always uses the
+  owner-scoped saved report period, never those query values, for drill-down.
+- Goals, contributions, rental, and consumption report sections depend on
+  their source stories and are not represented as available until those
+  canonical records exist.
 - `POST /goals` creates a goal.
 - `POST /goals/{id}/progress-entries` records a dated owner-scoped progress
   entry with an IDR amount and optional same-owner link to an existing
