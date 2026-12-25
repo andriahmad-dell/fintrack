@@ -305,19 +305,19 @@ snapshots, and prevent double counting.
 **Independent Test**: Create multiple accounts and snapshots, verify exact
 reconciliation, masked identifiers, and classification.
 
-- [ ] T061 [P] [US5] Unit-test account types and transaction classification rules
+- [X] T061 [P] [US5] Unit-test account types and transaction classification rules
   in `tests/unit/finance/AccountTransactionTest.php`
-- [ ] T062 [P] [US5] Unit-test exact snapshot reconciliation in
+- [X] T062 [P] [US5] Unit-test exact snapshot reconciliation in
   `tests/unit/finance/BalanceSnapshotTest.php`
-- [ ] T063 [P] [US5] Contract-test account, snapshot, and transaction endpoints
+- [X] T063 [P] [US5] Contract-test account, snapshot, and transaction endpoints
   in `tests/contract/AccountContractTest.php`
-- [ ] T064 [P] [US5] Integration-test transfer and card-payment double-count
+- [X] T064 [P] [US5] Integration-test transfer and card-payment double-count
   prevention in `tests/integration/AccountWorkflowTest.php`
-- [ ] T065 [P] [US5] Test that bank/wallet requests accept only a
+- [X] T065 [P] [US5] Test that bank/wallet requests accept only a
   non-identifying label or masked suffix, reject full identifiers and
   credentials, and leave prohibited values unstored in
   `tests/security/AccountSecurityTest.php`
-- [ ] T066 [US5] Implement `Account` constraints from
+- [X] T066 [US5] Implement `Account` constraints from
   `specs/001-household-finance/data-model.md`:
   `Account.id`, `Account.owner_id`, `Account.name`, `Account.account_type`,
   `Account.provider`,
@@ -325,7 +325,7 @@ reconciliation, masked identifiers, and classification.
   `Account.opening_balance`, `Account.opening_date`, `Account.status`, and
   `Account.seed_account_key` in
   `src/domain/finance/Account.php`
-- [ ] T067 [US5] Implement `Transaction` constraints from data-model.md:
+- [X] T067 [US5] Implement `Transaction` constraints from data-model.md:
   `Transaction.id`, `Transaction.owner_id`, `Transaction.transaction_type`,
   `Transaction.status`, `Transaction.account_id`,
   `Transaction.counter_account_id`, `Transaction.amount`, `Transaction.date`,
@@ -333,7 +333,7 @@ reconciliation, masked identifiers, and classification.
   `Transaction.source_name`, `Transaction.notes`,
   `Transaction.seed_source_key`, and `Transaction.seed_payload_hash` in
   `src/domain/finance/Transaction.php`
-- [ ] T068 [US5] Implement `BalanceSnapshot` constraints from data-model.md:
+- [X] T068 [US5] Implement `BalanceSnapshot` constraints from data-model.md:
   `BalanceSnapshot.id`, `BalanceSnapshot.owner_id`,
   `BalanceSnapshot.account_id`,
   `BalanceSnapshot.snapshot_date`,
@@ -342,13 +342,13 @@ reconciliation, masked identifiers, and classification.
   `BalanceSnapshot.seed_source_key`, and
   `BalanceSnapshot.seed_payload_hash` in
   `src/domain/finance/BalanceSnapshot.php`
-- [ ] T069 [US5] Implement account reconciliation and classification service in
+- [X] T069 [US5] Implement account reconciliation and classification service in
   `src/domain/finance/AccountService.php`
-- [ ] T070 [US5] Implement owner-scoped account routes that accept only a
+- [X] T070 [US5] Implement owner-scoped account routes that accept only a
   non-identifying label or masked suffix, reject full identifiers and
   credentials, and provide snapshot/transaction actions in
   `src/http/controllers/AccountController.php`
-- [ ] T071 [US5] Add responsive account, wallet, snapshot, and reconciliation
+- [X] T071 [US5] Add responsive account, wallet, snapshot, and reconciliation
   views that never request or display a full identifier in
   `src/http/views/accounts.php`
 

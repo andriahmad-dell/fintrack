@@ -718,6 +718,101 @@ button,
     gap: 0.5rem;
 }
 
+.accounts-summary-card,
+.accounts-content-grid,
+.accounts-list-card,
+.accounts-transactions-grid {
+    margin-bottom: 1.25rem;
+}
+
+.accounts-review-list,
+.snapshot-list,
+.transaction-list {
+    display: grid;
+    min-width: 0;
+    gap: 0.85rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.account-review-item,
+.snapshot-item,
+.transaction-item {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.65rem;
+    background: var(--color-surface);
+}
+
+.account-review-header,
+.snapshot-header,
+.transaction-header {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: 0.4rem 0.75rem;
+}
+
+.account-review-header h3 {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.account-meta,
+.transaction-meta {
+    margin: 0.2rem 0 0;
+    color: var(--color-muted);
+    font-size: 0.92rem;
+    overflow-wrap: anywhere;
+}
+
+.account-live-balance {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.account-status-form {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-block: 0.75rem;
+}
+
+.snapshot-status {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.snapshot-status-matched,
+.snapshot-status-confirmed {
+    border-color: var(--color-accent-strong);
+    background: var(--color-accent-soft);
+}
+
+.snapshot-status-needs_review {
+    border-color: #9e2a2b;
+    background: #fdf0f0;
+    color: #7d1f20;
+}
+
+.snapshot-status-underdetermined {
+    border-style: dashed;
+}
+
+.account-review-item h4 {
+    margin: 0.85rem 0 0.5rem;
+}
+
 @media (min-width: 60rem) {
     .app-main {
         padding-top: 2.75rem;

@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use FinTrack\Domain\Finance\AccountService;
 use FinTrack\Domain\Finance\BudgetService;
 use FinTrack\Domain\Finance\BillService;
 use FinTrack\Domain\Finance\IncomeSourceService;
 use FinTrack\Domain\Finance\OtherIncomeService;
 use FinTrack\Domain\Finance\SalaryService;
+use FinTrack\Http\Controllers\AccountController;
 use FinTrack\Http\Controllers\BillController;
 use FinTrack\Http\Controllers\BudgetController;
 use FinTrack\Http\Controllers\OtherIncomeController;
@@ -14,6 +16,7 @@ use FinTrack\Http\Controllers\SalaryController;
 use FinTrack\Http\Middleware\AuthMiddleware;
 use FinTrack\Http\Middleware\SecurityMiddleware;
 use FinTrack\Http\Router;
+use FinTrack\Persistence\AccountRepository;
 use FinTrack\Persistence\BudgetRepository;
 use FinTrack\Persistence\BillRepository;
 use FinTrack\Persistence\Database;
@@ -74,11 +77,15 @@ try {
     $otherIncomeRepository = new OtherIncomeRepository($database);
     $otherIncomeService = new OtherIncomeService($otherIncomeRepository);
     $otherIncomeController = new OtherIncomeController($otherIncomeService, $incomeSourceService, $authMiddleware);
+    $accountRepository = new AccountRepository($database);
+    $accountService = new AccountService($accountRepository);
+    $accountController = new AccountController($accountService, $authMiddleware);
     $router = new Router($errorHandler, $securityMiddleware);
     $controller->registerRoutes($router);
     $billController->registerRoutes($router);
     $salaryController->registerRoutes($router);
     $otherIncomeController->registerRoutes($router);
+    $accountController->registerRoutes($router);
     $response = $router->dispatch(
         $method,
         (string) ($_SERVER['REQUEST_URI'] ?? '/'),
