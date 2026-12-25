@@ -8,7 +8,6 @@ use FinTrack\Domain\Finance\IncomeRecord;
 use FinTrack\Domain\Finance\IncomeSource;
 use FinTrack\Domain\Finance\IncomeSourceConflictException;
 use FinTrack\Domain\Finance\IncomeSourceService;
-use FinTrack\Domain\Finance\IncomeSourceValidationException;
 use FinTrack\Domain\Finance\OtherIncomeService;
 use FinTrack\Domain\Finance\OtherIncomeValidationException;
 use FinTrack\Http\Controllers\OtherIncomeController;
@@ -108,6 +107,7 @@ final class OtherIncomeContractTest extends TestCase
 
         self::assertSame(201, $create->status());
         self::assertSame(200, $status->status());
+        self::assertArrayNotHasKey('Location', $status->headers());
         self::assertSame(
             'inactive',
             json_decode($status->body(), true, flags: JSON_THROW_ON_ERROR)['source']['status']

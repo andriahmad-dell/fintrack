@@ -73,7 +73,7 @@ $sourceAction = '/income-sources' . $returnQuery;
         <h2 id="other-income-entry-heading">Record other income</h2>
         <form
             class="entry-form"
-            action="/other-income<?= $returnQuery ?>"
+            action="/other-income<?= $escape($returnQuery) ?>"
             method="post"
             data-other-income-json-form
             novalidate
@@ -266,7 +266,7 @@ $sourceAction = '/income-sources' . $returnQuery;
                 <li class="income-source-item">
                     <span><?= $escape($source->name) ?> — <?= $escape($source->status) ?></span>
                     <form
-                        action="/income-sources/<?= $escape(rawurlencode($source->id)) . $returnQuery ?>"
+                        action="/income-sources/<?= $escape(rawurlencode($source->id) . $returnQuery) ?>"
                         method="post"
                         data-other-income-json-form
                         data-http-method="PATCH"

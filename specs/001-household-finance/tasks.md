@@ -273,24 +273,24 @@ received date.
 **Independent Test**: Add rental and custom income, then verify source, period,
 and received date in reports.
 
-- [ ] T054 [P] [US4] Unit-test user-defined income source validation in
+- [X] T054 [P] [US4] Unit-test user-defined income source validation in
   `tests/unit/finance/OtherIncomeTest.php`
-- [ ] T055 [P] [US4] Contract-test other-income endpoints in
+- [X] T055 [P] [US4] Contract-test other-income endpoints in
   `tests/contract/OtherIncomeContractTest.php`
-- [ ] T056 [P] [US4] Integration-test earning-period versus received-date
+- [X] T056 [P] [US4] Integration-test earning-period versus received-date
   reporting in `tests/integration/OtherIncomeWorkflowTest.php`
-- [ ] T057 [US4] Implement other-income source and period constraints from
+- [X] T057 [US4] Implement other-income source and period constraints from
   data-model.md: `IncomeRecord.source_id`, `IncomeRecord.source_name`,
   `IncomeRecord.earning_period`, and `IncomeRecord.received_date` in
   `src/domain/finance/OtherIncomeService.php`
-- [ ] T058 [US4] Implement `IncomeSource.id`, `IncomeSource.owner_id`,
+- [X] T058 [US4] Implement `IncomeSource.id`, `IncomeSource.owner_id`,
   `IncomeSource.name`, and
   `IncomeSource.status` constraints from `data-model.md` and user-defined
   source management in
   `src/domain/finance/IncomeSourceService.php`
-- [ ] T059 [US4] Implement other-income controller routes in
+- [X] T059 [US4] Implement other-income controller routes in
   `src/http/controllers/OtherIncomeController.php`
-- [ ] T060 [US4] Add other-income entry and period-basis views in
+- [X] T060 [US4] Add other-income entry and period-basis views in
   `src/http/views/other-income.php`
 
 **Checkpoint**: User Story 4 is independently functional and testable.

@@ -9,7 +9,7 @@ use FinTrack\Domain\Finance\IncomeRecord;
 use FinTrack\Support\HttpException;
 use RuntimeException;
 
-final class OtherIncomeRepository
+class OtherIncomeRepository
 {
     public function __construct(private readonly Database $database)
     {

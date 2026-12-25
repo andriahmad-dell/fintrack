@@ -628,6 +628,96 @@ button,
     margin-top: 1rem;
 }
 
+.other-income-period-card,
+.other-income-content-grid {
+    margin-bottom: 1.25rem;
+}
+
+.other-income-period-filter {
+    flex-wrap: wrap;
+}
+
+.other-income-review-card,
+.income-sources-card {
+    min-width: 0;
+}
+
+.other-income-review-list {
+    display: grid;
+    min-width: 0;
+    gap: 1rem;
+}
+
+.other-income-review-item {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.65rem;
+    background: var(--color-surface);
+}
+
+.other-income-review-header {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+}
+
+.other-income-review-header h3 {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.other-income-review-header p {
+    margin: 0.15rem 0 0;
+    font-weight: 600;
+}
+
+.other-income-review-header > span {
+    color: var(--color-muted);
+    font-size: 0.92rem;
+}
+
+.income-source-form {
+    margin-bottom: 1rem;
+}
+
+.income-source-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    gap: 0.75rem;
+    list-style: none;
+}
+
+.income-source-item {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.65rem;
+    background: var(--color-surface);
+}
+
+.income-source-item > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.income-source-item form {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
 @media (min-width: 60rem) {
     .app-main {
         padding-top: 2.75rem;

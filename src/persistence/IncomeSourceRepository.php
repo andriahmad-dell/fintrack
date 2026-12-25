@@ -10,7 +10,7 @@ use FinTrack\Support\HttpException;
 use PDOException;
 use RuntimeException;
 
-final class IncomeSourceRepository
+class IncomeSourceRepository
 {
     public function __construct(private readonly Database $database)
     {

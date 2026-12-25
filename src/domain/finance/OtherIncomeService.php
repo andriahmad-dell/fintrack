@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace FinTrack\Domain\Finance;
 
 use FinTrack\Persistence\OtherIncomeRepository;
-use FinTrack\Support.HttpException;
 use InvalidArgumentException;
 
 class OtherIncomeService
@@ -54,11 +53,7 @@ class OtherIncomeService
             'fiscal_quarter' => $this->optionalInteger($input, 'fiscal_quarter', 1, 4),
         ];
 
-        try {
-            return $this->repository->create($ownerId, $values);
-        } catch (HttpException $exception) {
-            throw $exception;
-        }
+        return $this->repository->create($ownerId, $values);
     }
 
     private function requiredAmount(array $input): string
@@ -104,15 +99,18 @@ class OtherIncomeService
             throw new OtherIncomeValidationException('earning_period', 'Select a valid earning period.');
         }
 
-        $this->assertPeriod($value);
+        $this->assertPeriod($value, 'earning_period', 'Select a valid earning period.');
 
         return $value;
     }
 
-    private function assertPeriod(string $value): void
-    {
+    private function assertPeriod(
+        string $value,
+        string $field = 'period',
+        string $message = 'Select a valid reporting period.'
+    ): void {
         if (preg_match('/\A(?!0000)[0-9]{4}-(?:0[1-9]|1[0-2])\z/', $value) !== 1) {
-            throw new OtherIncomeValidationException('period', 'Select a valid reporting period.');
+            throw new OtherIncomeValidationException($field, $message);
         }
     }
 

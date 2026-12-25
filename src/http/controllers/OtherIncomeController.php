@@ -136,9 +136,7 @@ final class OtherIncomeController
 
             $source = $this->sourceService->setStatus($this->ownerId($context), $sourceId, $status);
 
-            return Response::json(['source' => $source->toArray()], 200, [
-                'Location' => $this->returnLocation($context),
-            ]);
+            return Response::json(['source' => $source->toArray()], 200);
         } catch (IncomeSourceValidationException $exception) {
             return $this->validationResponse($exception->field, $exception->getMessage());
         }
