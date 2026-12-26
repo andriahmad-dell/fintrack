@@ -24,6 +24,7 @@ $navigationItems = [
     'payslips' => ['label' => 'Payslips', 'href' => '/payslips'],
     'consumption' => ['label' => 'Consumption', 'href' => '/consumption'],
     'rentals' => ['label' => 'Rentals', 'href' => '/rentals'],
+    'goals' => ['label' => 'Goals', 'href' => '/goals'],
 ];
 
 if (!array_key_exists($currentPage, $navigationItems)) {

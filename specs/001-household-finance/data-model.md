@@ -440,6 +440,8 @@ require an explicit scope decision.
 - `id`, `owner_id`, `name`, `target_amount`, `target_date`, `status`
 - `progress_entries`: dated `GoalProgressEntry` records.
 - State transitions: active -> archived; archive preserves history.
+- Progress may exceed the target; remaining is then zero. Archived goals may
+  still be edited and receive progress entries without becoming active again.
 
 ### GoalProgressEntry
 
@@ -448,6 +450,7 @@ require an explicit scope decision.
   amount, and may reference an existing transaction owned by the same user.
   The optional transaction reference is informational and does not create,
   alter, or count a cash movement a second time.
+  A transaction may be referenced by multiple entries or goals.
 
 ### ReportPeriod
 

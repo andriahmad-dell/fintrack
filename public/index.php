@@ -5,6 +5,7 @@ declare(strict_types=1);
 use FinTrack\Domain\Finance\AccountService;
 use FinTrack\Domain\Finance\BudgetService;
 use FinTrack\Domain\Finance\BillService;
+use FinTrack\Domain\Finance\GoalService;
 use FinTrack\Domain\Finance\IncomeSourceService;
 use FinTrack\Domain\Finance\OtherIncomeService;
 use FinTrack\Domain\Finance\SalaryService;
@@ -17,6 +18,7 @@ use FinTrack\Domain\Rentals\RentalService;
 use FinTrack\Http\Controllers\AccountController;
 use FinTrack\Http\Controllers\BillController;
 use FinTrack\Http\Controllers\BudgetController;
+use FinTrack\Http\Controllers\GoalController;
 use FinTrack\Http\Controllers\OtherIncomeController;
 use FinTrack\Http\Controllers\PayslipController;
 use FinTrack\Http\Controllers\ReportController;
@@ -29,6 +31,7 @@ use FinTrack\Persistence\AccountRepository;
 use FinTrack\Persistence\BudgetRepository;
 use FinTrack\Persistence\BillRepository;
 use FinTrack\Persistence\Database;
+use FinTrack\Persistence\GoalRepository;
 use FinTrack\Persistence\IncomeSourceRepository;
 use FinTrack\Persistence\OtherIncomeRepository;
 use FinTrack\Persistence\PayslipReviewRepository;
@@ -96,6 +99,7 @@ try {
     $reportService = new ReportService($reportRepository);
     $reportController = new ReportController($reportService, $authMiddleware);
     $rentalController = new RentalController(new RentalService(new RentalRepository($database)), $authMiddleware, $billService);
+    $goalController = new GoalController(new GoalService(new GoalRepository($database)), $authMiddleware);
     $payslipConfig = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
         . 'config' . DIRECTORY_SEPARATOR . 'payslip.php';
     $payslipFiles = new PayslipFileService(
@@ -126,6 +130,7 @@ try {
     $accountController->registerRoutes($router);
     $reportController->registerRoutes($router);
     $rentalController->registerRoutes($router);
+    $goalController->registerRoutes($router);
     $payslipController->registerRoutes($router);
     $response = $router->dispatch(
         $method,

@@ -616,17 +616,17 @@ linked cash movements and refundable deposits are classified correctly.
 **Independent Test**: Create a goal, add contributions, verify progress and
 remaining amount, and archive it.
 
-- [ ] T102 [P] [US7] Unit-test dated owner-scoped goal progress entries,
+- [X] T102 [P] [US7] Unit-test dated owner-scoped goal progress entries,
   optional same-owner transaction references without additional cash movement,
   and archive lifecycle in
   `tests/unit/finance/GoalTest.php`
-- [ ] T103 [P] [US7] Contract-test goal and progress-entry endpoints,
+- [X] T103 [P] [US7] Contract-test goal and progress-entry endpoints,
   including ownership validation and non-movement behavior, in
   `tests/contract/GoalContractTest.php`
-- [ ] T104 [P] [US7] Integration-test goal progress history, linked-transaction
+- [X] T104 [P] [US7] Integration-test goal progress history, linked-transaction
   non-duplication, and archive history in
   `tests/integration/GoalWorkflowTest.php`
-- [ ] T105 [US7] Implement `Goal` constraints from
+- [X] T105 [US7] Implement `Goal` constraints from
   `specs/001-household-finance/data-model.md`:
   `Goal.id`, `Goal.owner_id`, `Goal.name`, `Goal.target_amount`,
   `Goal.target_date`, `Goal.status`, and `Goal.progress_entries`; implement
@@ -637,14 +637,14 @@ remaining amount, and archive it.
   `src/domain/finance/Goal.php`,
   `src/domain/finance/GoalProgressEntry.php`, and
   `src/persistence/migrations/007_goals.sql`
-- [ ] T106 [US7] Implement owner-scoped goal progress-entry creation,
+- [X] T106 [US7] Implement owner-scoped goal progress-entry creation,
   same-owner optional transaction linking without cash movement, and archive
   service in
   `src/domain/finance/GoalService.php`
-- [ ] T107 [US7] Implement owner-scoped goal and progress-entry controller
+- [X] T107 [US7] Implement owner-scoped goal and progress-entry controller
   routes in
   `src/http/controllers/GoalController.php`
-- [ ] T108 [US7] Add responsive goal entry, dated progress-entry, and archive
+- [X] T108 [US7] Add responsive goal entry, dated progress-entry, and archive
   views in
   `src/http/views/goals.php`
 

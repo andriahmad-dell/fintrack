@@ -1199,4 +1199,81 @@
             }
         });
     });
+    const goalSuccess = document.querySelector('[data-goal-success]');
+    if (goalSuccess instanceof HTMLElement) {
+        try {
+            if (window.sessionStorage.getItem('fintrack-goal-saved') === '1') {
+                window.sessionStorage.removeItem('fintrack-goal-saved');
+                goalSuccess.textContent = 'Goal saved.';
+                goalSuccess.focus();
+            }
+        } catch (exception) {
+            console.error('Goal save confirmation is unavailable.', exception);
+        }
+    }
+
+    document.querySelectorAll('[data-goal-form]').forEach((form) => {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (goalSuccess instanceof HTMLElement) {
+                goalSuccess.textContent = '';
+            }
+            if (!form.reportValidity()) {
+                return;
+            }
+            const error = form.querySelector('[data-goal-error]');
+            const submit = form.querySelector('button[type="submit"]');
+            const values = new FormData(form);
+            const token = values.get('_csrf');
+            const body = {};
+            for (const [key, value] of values.entries()) {
+                if (typeof value === 'string' && key !== '_csrf' && value !== '') {
+                    body[key] = value;
+                }
+            }
+            if (error instanceof HTMLElement) {
+                error.textContent = '';
+                error.hidden = true;
+            }
+            if (submit instanceof HTMLButtonElement) {
+                submit.disabled = true;
+            }
+            try {
+                const response = await fetch(form.action, {
+                    method: form.dataset.httpMethod ?? 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+                    body: JSON.stringify(body),
+                });
+                const payload = await response.json();
+                if (!response.ok) {
+                    throw new Error(payload.error?.message ?? 'The goal could not be saved.');
+                }
+                try {
+                    window.sessionStorage.setItem('fintrack-goal-saved', '1');
+                } catch (exception) {
+                    if (goalSuccess instanceof HTMLElement) {
+                        goalSuccess.textContent = 'Goal saved. Reload the page to see the update.';
+                        goalSuccess.focus();
+                    }
+                    console.error('Goal save confirmation could not be preserved.', exception);
+                    return;
+                }
+                window.location.reload();
+            } catch (exception) {
+                if (error instanceof HTMLElement) {
+                    error.textContent = exception instanceof Error ? exception.message : 'The goal could not be saved.';
+                    error.hidden = false;
+                    error.focus();
+                }
+            } finally {
+                if (submit instanceof HTMLButtonElement) {
+                    submit.disabled = false;
+                }
+            }
+        });
+    });
 })();
