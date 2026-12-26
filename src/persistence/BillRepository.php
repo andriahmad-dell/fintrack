@@ -396,6 +396,15 @@ final class BillRepository
                     throw new BillConflictException('status', 'This bill has already been settled.');
                 }
 
+                RentalBillSettlement::sync(
+                    $database,
+                    $ownerId,
+                    $billId,
+                    $settlement['actual_amount'],
+                    $settlement['paid_date'],
+                    (string) $transactionRow['id']
+                );
+
                 $savedBill = $this->findByOwnerAndId($ownerId, $billId);
 
                 if ($savedBill === null) {

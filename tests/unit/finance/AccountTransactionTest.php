@@ -128,6 +128,25 @@ final class AccountTransactionTest extends TestCase
             } catch (InvalidArgumentException) {
                 self::assertTrue(true);
             }
+
         }
+    }
+
+    public function testDepositLiabilitiesAffectBalanceAndNetCashFlowButNotIncomeOrSpending(): void
+    {
+        $receipt = new Transaction('1', '42', 'rental_deposit_receipt', 'posted', '1000', '2026-03-01', 'Deposit', '10');
+        $refund = new Transaction('2', '42', 'rental_deposit_refund', 'posted', '400', '2026-04-01', 'Deposit refund', '10');
+        $void = new Transaction('3', '42', 'rental_deposit_receipt', 'void', '500', '2026-04-02', 'Void', '10');
+
+        self::assertFalse($receipt->countsAsIncome());
+        self::assertFalse($refund->countsAsExpense());
+        self::assertSame('1000', (string) $receipt->signedEffectForAccount('10'));
+        self::assertSame('-400', (string) $refund->signedEffectForAccount('10'));
+        self::assertSame('0', (string) $void->signedEffectForAccount('10'));
+        $summary = (new AccountService($this->createMock(AccountRepository::class)))
+            ->summarizeCashFlow([$receipt, $refund, $void]);
+        self::assertSame('0', $summary['income_total']);
+        self::assertSame('0', $summary['expense_total']);
+        self::assertSame('600', $summary['net_cash_flow']);
     }
 }

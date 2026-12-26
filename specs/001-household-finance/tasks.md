@@ -525,21 +525,31 @@ history, rent due/paid, deposits, vacancy, operating costs, and net cash flow.
 deposits, and operating costs, then verify per-property and combined cash flow,
 authorization, and single-count linked movements.
 
-- [ ] T093 [P] [US14] Unit-test inclusive vacancy start/end dates, open-ended
+- [X] T093 [P] [US14] Unit-test inclusive vacancy start/end dates, open-ended
   vacancy, invalid date order, overlap rejection against active leases,
-  partial/late rent, deposit liabilities, and cost-date behavior in
-  `tests/unit/rentals/RentalLifecycleTest.php`
-- [ ] T094 [P] [US14] Unit-test per-property net cash flow and linked
-  income/expense single-counting in
-  `tests/unit/rentals/RentalCashFlowTest.php`
-- [ ] T095 [P] [US14] Contract-test property, lease, vacancy, tenant-alias
+  partial/late rent, overpayment rejection, deposit liabilities, and cost-date
+  behavior in
+  `tests/unit/rentals/RentalLifecycleTest.php`,
+  `tests/unit/rentals/RentalVacancyTest.php`,
+  `tests/unit/rentals/RentalLeaseTest.php`, and
+  `tests/unit/rentals/RentalRepositoryTest.php`
+- [X] T094 [P] [US14] Unit-test per-property net cash flow and linked
+  income/expense single-counting, including standalone payments that create
+  canonical records, separately dated rent installments, explicit shared-cost
+  property allocations with a possible non-rental remainder, and deposit
+  liability movements in general net cash flow but not income or expenses, in
+  `tests/unit/rentals/RentalCashFlowTest.php`,
+  `tests/unit/rentals/RentalRepositoryTest.php`, and
+  `tests/unit/reports/ReportTotalsTest.php`
+- [X] T095 [P] [US14] Contract-test property, lease, vacancy, tenant-alias
   removal, charge, deposit, cost, and report routes in
   `tests/contract/RentalContractTest.php`
-- [ ] T096 [P] [US14] Integration-test house/apartment separation, rental
+- [X] T096 [P] [US14] Integration-test house/apartment separation, rental
   cross-user read/write denial, an own-record positive control, unchanged data
-  after denied writes, rent lifecycle, deposits, costs, and reports in
+  after denied writes, rent installments, separately linked deposit
+  receipt/refund movements, canonical record creation, costs, and reports in
   `tests/integration/RentalWorkflowTest.php`
-- [ ] T097 [US14] Implement `RentalProperty.id`, `RentalProperty.owner_id`,
+- [X] T097 [US14] Implement `RentalProperty.id`, `RentalProperty.owner_id`,
   `RentalProperty.property_type`, `RentalProperty.name`,
   `RentalProperty.occupancy_status`, `RentalProperty.notes`,
   `RentalTenant.id`, `RentalTenant.owner_id`, `RentalTenant.alias`,
@@ -556,7 +566,7 @@ authorization, and single-count linked movements.
   `src/domain/rentals/RentalVacancy.php`,
   `src/domain/rentals/RentalLease.php`, and
   `src/persistence/migrations/006_rentals.sql`
-- [ ] T098 [US14] Implement `RentalCharge.id`, `RentalCharge.owner_id`,
+- [X] T098 [US14] Implement `RentalCharge.id`, `RentalCharge.owner_id`,
   `RentalCharge.due_date`,
   `RentalCharge.property_id`, `RentalCharge.lease_id`,
   `RentalCharge.amount_due`, `RentalCharge.paid_amount`,
@@ -575,15 +585,22 @@ authorization, and single-count linked movements.
   using `data-model.md`
   in `src/domain/rentals/RentalCharge.php`,
   `src/domain/rentals/RentalDeposit.php`, and
-  `src/domain/rentals/RentalCost.php`
-- [ ] T099 [US14] Implement inclusive vacancy-period validation, open-ended
+  `src/domain/rentals/RentalCost.php`; add separately dated rent-installment
+  and deposit receipt/refund movement records with independent owner-scoped
+  canonical links, preserving the listed summary fields; populate summary
+  links only when exactly one corresponding movement exists
+- [X] T099 [US14] Implement inclusive vacancy-period validation, open-ended
   vacancies, rejection of overlap with an active lease, due/paid/outstanding
-  rent, occupancy, deposit, and unique-cost/net-cash-flow rules in
+  rent and overpayment rejection, occupancy, deposit, canonical creation for
+  paid rent/costs without existing links with an explicit account/unallocated
+  choice and warning, and unique-cost/net-cash-flow rules (including deposit
+  receipts/refunds in general net cash flow as liabilities and explicitly
+  allocated shared costs without duplicate expenses) in
   `src/domain/rentals/RentalService.php`
-- [ ] T100 [US14] Add owner-scoped property, tenant, lease, rent, deposit, cost,
+- [X] T100 [US14] Add owner-scoped property, tenant, lease, rent, deposit, cost,
   vacancy, tenant-alias removal, and report routes in
   `src/http/controllers/RentalController.php`
-- [ ] T101 [US14] Add responsive per-property rental dashboards and forms for
+- [X] T101 [US14] Add responsive per-property rental dashboards and forms for
   tenant/lease, rent, deposit, vacancy, and costs in
   `src/http/views/rentals.php`
 

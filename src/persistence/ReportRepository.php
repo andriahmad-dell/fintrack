@@ -204,7 +204,8 @@ class ReportRepository
             ),
             'net_cash_flow' => $this->database->fetchAll(
                 'SELECT id, owner_id, transaction_type, status, amount, date, category '
-                . 'FROM transactions WHERE owner_id = :owner_id AND transaction_type IN (\'income\', \'expense\') '
+                . 'FROM transactions WHERE owner_id = :owner_id '
+                . 'AND transaction_type IN (\'income\', \'expense\', \'rental_deposit_receipt\', \'rental_deposit_refund\') '
                 . 'AND status = :status AND date BETWEEN :start_date AND :end_date ORDER BY date, id',
                 array_merge($rangeParameters, ['status' => 'posted'])
             ),

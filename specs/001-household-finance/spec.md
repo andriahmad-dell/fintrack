@@ -523,6 +523,24 @@ spending.
 due and paid, a vacancy, deposits, and costs, then verify per-property and
 combined net cash flow without duplicate income or expense counting.
 
+Rent installments and deposit receipts/refunds are separate dated movement
+records, allowing each to link to its own same-owner canonical movement.
+Single-link charge and deposit summary fields are populated only when exactly
+one corresponding movement exists; otherwise they are null and the individual
+movement links remain authoritative.
+Creating a paid rent installment or operating cost without an existing
+income/expense link also creates and links the corresponding canonical
+income/expense records; linked movements are counted once. Deposit movements
+remain liabilities, not rent income or rental net cash flow. General net cash
+flow includes their receipt and refund cash movements, separately classified
+from income and expenses. Reject rent payments above the
+outstanding amount; advance rent is recorded against a separate charge. For
+new canonical movements, the owner selects an account or explicitly leaves the
+movement unallocated with a clear warning.
+For a shared operating cost, the owner enters explicit amounts for each rental
+property; any remainder may belong outside the rentals. The underlying expense
+movement remains single and is not duplicated.
+
 **Acceptance Scenarios**:
 
 1. **Given** rental properties are configured, **When** the user records the

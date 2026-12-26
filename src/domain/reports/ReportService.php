@@ -171,8 +171,11 @@ class ReportService
                 $categoryTotals[$category] ??= ['amount' => Money::fromIdr('0'), 'count' => 0];
                 $categoryTotals[$category]['amount'] = $categoryTotals[$category]['amount']->add($amount);
                 $categoryTotals[$category]['count']++;
-            } elseif ($type === 'income') {
+            } elseif ($type === 'income' || $type === 'rental_deposit_receipt') {
                 $netCashFlow = $netCashFlow->add($amount);
+                $netCashFlowCount++;
+            } elseif ($type === 'rental_deposit_refund') {
+                $netCashFlow = $netCashFlow->subtract($amount);
                 $netCashFlowCount++;
             }
         }
@@ -336,11 +339,14 @@ class ReportService
         if (in_array($metric, ['actual_spending', 'category_spending', 'net_cash_flow', 'budget_actual'], true)) {
             $amount = $this->money($row, 'amount');
 
-            if ($metric === 'net_cash_flow' && $row['transaction_type'] === 'expense') {
+            if (
+                $metric === 'net_cash_flow'
+                && in_array($row['transaction_type'], ['expense', 'rental_deposit_refund'], true)
+            ) {
                 $amount = Money::fromIdr('0')->subtract($amount);
             }
 
-            return [
+            $record = [
                 'id' => (string) $row['id'],
                 'date' => (string) $row['date'],
                 'description' => (string) ($row['category'] ?? ucfirst((string) $row['transaction_type'])),
@@ -348,6 +354,19 @@ class ReportService
                 'category' => (string) ($row['category'] ?? ''),
                 'basis' => $metric === 'budget_actual' ? 'budget_month' : 'transaction_date',
             ];
+
+            if (
+                $metric === 'net_cash_flow'
+                && in_array($row['transaction_type'], ['rental_deposit_receipt', 'rental_deposit_refund'], true)
+            ) {
+                $record['transaction_type'] = $row['transaction_type'];
+                $label = $row['transaction_type'] === 'rental_deposit_receipt'
+                    ? 'Rental deposit receipt (liability)'
+                    : 'Rental deposit refund (liability)';
+                $record['description'] = $label . ': ' . $record['description'];
+            }
+
+            return $record;
         }
 
         if ($metric === 'budget_planned') {

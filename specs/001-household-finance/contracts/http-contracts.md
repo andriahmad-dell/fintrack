@@ -175,6 +175,9 @@ denied without changing data.
 - `GET /consumption/reports` returns supported category totals, period
   comparisons, and unit-compatible usage comparisons.
 - `POST /rentals/properties` creates a house or apartment record.
+- `PATCH /rentals/properties/{property_id}` updates its name, occupancy status,
+  or notes without changing its type or history.
+- `POST /rentals/tenants` creates an optional non-identifying alias.
 - `POST /rentals/{property_id}/leases` creates or updates a tenant lease.
 - `POST /rentals/{property_id}/vacancies` records an inclusive vacancy
   interval; an omitted end date means the vacancy is ongoing. Invalid date
@@ -184,17 +187,49 @@ denied without changing data.
   non-identifying lease and financial history.
 - `POST /rentals/{property_id}/charges` records rent due and paid amounts,
   dates, and any linked income/transaction.
+- `POST /rentals/{property_id}/charges/{charge_id}/payments` adds an
+  installment to an existing charge.
 - `POST /rentals/{property_id}/deposits` records a refundable deposit and its
   receipt/refund links.
+- `POST /rentals/{property_id}/deposits/{deposit_id}/movements` adds a
+  separately dated receipt or refund.
 - `POST /rentals/{property_id}/costs` records property operating costs and
   links any underlying bill or expense/transaction.
 - `GET /rentals/reports` returns per-property and combined occupancy, rent due,
-  rent received, outstanding rent, deposits, costs, and net cash flow.
+  rent received, outstanding rent, deposits, costs, and net cash flow. Optional
+  `start_date`, `end_date`, and `property_id` query parameters select an
+  inclusive period and property; the dates default to the current month.
+
+Rent installments and deposit receipt/refund movements are individually dated
+and link independently to their same-owner canonical movements. A paid rent
+charge's summary income and transaction links are populated only for exactly
+one installment; a deposit's summary transaction link is populated only for
+exactly one receipt or refund movement. Otherwise those summary links are null.
+Individual movement links remain authoritative. A paid rent
+installment or operating cost without an existing canonical link creates and
+links the corresponding income/expense record; linked movements are reported
+once. Rental payment-period reports use the individual installment dates.
+Deposit receipts and refunds are included in general net cash flow as liability
+movements, not income or expenses, and excluded from rental net cash flow.
+Reject rent payments above the outstanding amount; record advance rent against
+a separate charge. When creating a new canonical movement, require the owner's
+explicit account selection or explicit unallocated choice, and warn that
+unallocated movements do not change an account balance.
+For shared costs, accept explicit per-property allocations totaling no more than
+the cost; an unallocated remainder may be outside the rental properties. Each
+allocation reports against its property while the underlying expense is
+counted once in general reports.
+When an unpaid linked bill is settled, its rental cost adopts the actual
+settlement amount atomically. Reject the settlement if the existing allocations
+would exceed that amount, without saving any of its movements.
 
 All consumption and rental operations require authentication and owner-scoped
 authorization. A link to an underlying cash movement prevents the same amount
 from being counted again in dashboard, consumption, rental, or general reports.
 Deposits are not income, and due amounts are not treated as received cash.
+Create a charge or deposit before adding its separately dated movements. JSON
+writes use `account_id` or boolean `unallocated: true` for a new movement, or
+the corresponding existing canonical IDs when linking; never both.
 Tenant records contain only an optional non-identifying alias; contact details
 and free-text tenant notes are not accepted or stored.
 

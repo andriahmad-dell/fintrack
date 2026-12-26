@@ -369,6 +369,19 @@ require an explicit scope decision.
 - Validation: due, paid, and outstanding amounts remain separate; partial and
   late payments retain both due and receipt periods. Linked income/transaction
   rows represent the cash movement once.
+- Each installment is represented by a separate owner- and property-scoped
+  rental payment with its own amount, received date, and canonical income and
+  transaction links. `paid_amount` and `paid_date` summarize the installments;
+  period reports use the individual installment dates, not the summary date.
+- The charge's `income_record_id` and `transaction_id` summarize its links only
+  when it has exactly one installment; otherwise both are null. The individual
+  installment links remain authoritative.
+- Reject an installment above the remaining outstanding amount. Advance rent
+  is recorded against a separate charge.
+- A paid installment without an existing canonical income/expense link creates
+  and links the corresponding canonical income record and movement. For a new
+  movement, the owner selects an account or explicitly leaves it unallocated;
+  warn that an unallocated movement does not change an account balance.
 
 ### RentalDeposit
 
@@ -376,6 +389,16 @@ require an explicit scope decision.
 - `refunded_amount`, `refunded_date`, `status`, `transaction_id`, `notes`
 - Validation: refundable deposits are not rental income; receipts/refunds link
   to their underlying account movements without duplicate totals.
+- Deposit receipt and refund movements are separate owner- and property-scoped
+  records with individual dates, amounts, directions, and transaction links.
+  The existing `transaction_id` is not used as a substitute for both distinct
+  movements. Deposit receipts and refunds remain liabilities, not rent income.
+- The deposit's `transaction_id` summarizes its link only when it has exactly
+  one receipt or refund movement; otherwise it is null. Movement links remain
+  authoritative.
+- Deposit receipts and refunds change account balances and general net cash
+  flow, but are classified separately from income and expenses and excluded
+  from rental net cash flow.
 
 ### RentalCost
 
@@ -384,6 +407,17 @@ require an explicit scope decision.
 - Validation: cost date and payment date remain distinct when supplied; linked
   expense/transaction or bill settlement is counted once in general and rental
   reports.
+- A paid cost without an existing expense/transaction or bill-settlement link
+  creates and links the corresponding canonical expense movement. For a new
+  movement, the owner selects an account or explicitly leaves it unallocated;
+  warn that an unallocated movement does not change an account balance.
+- Shared costs have explicit owner-scoped per-property allocations. Their sum
+  cannot exceed the underlying cost; any remainder is outside the rental
+  properties. Allocations share one canonical expense movement, and each
+  property's cash flow includes only its allocation.
+- When a linked unpaid bill is settled, update the rental cost to the actual
+  settlement amount atomically. Reject settlement if existing allocations
+  exceed that amount; the bill, expense, and rental cost remain unchanged.
 
 ### ZakatEstimate
 
@@ -512,5 +546,6 @@ require an explicit scope decision.
   never transmitted to a third party. Originals and extracted material are
   stored outside the web root and follow the 24-hour draft expiry and
   post-approval retention rules above.
-- Rental deposits are liabilities rather than rental income, and net cash flow
-  uses actual rent received less unique linked costs for the selected period.
+- Rental deposits are liabilities rather than rental income. Rental net cash
+  flow uses actual rent received less unique linked costs for the selected
+  period; general net cash flow also includes deposit receipts and refunds.

@@ -1087,4 +1087,116 @@
             }
         });
     });
+    const rentalForms = Array.from(document.querySelectorAll('[data-rental-form]'))
+        .filter((form) => form instanceof HTMLFormElement);
+    const rentalSuccess = document.querySelector('[data-rental-success]');
+    const rentalFlashKey = 'fintrack-rental-saved';
+
+    if (rentalSuccess instanceof HTMLElement) {
+        try {
+            const saved = window.sessionStorage.getItem(rentalFlashKey);
+            if (saved !== null) {
+                window.sessionStorage.removeItem(rentalFlashKey);
+                const { action, method } = JSON.parse(saved);
+                const savedForm = rentalForms.find((form) => form.action === action && form.dataset.httpMethod === method);
+                const message = savedForm?.querySelector('.status-message') ?? rentalSuccess;
+                if (message instanceof HTMLElement) {
+                    message.textContent = 'Rental record saved.';
+                    message.focus();
+                }
+            }
+        } catch (exception) {
+            console.error('Rental save confirmation is unavailable.', exception);
+        }
+    }
+
+    rentalForms.forEach((form) => {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            rentalForms.forEach((rentalForm) => {
+                const status = rentalForm.querySelector('.status-message');
+                if (status instanceof HTMLElement) {
+                    status.textContent = '';
+                }
+            });
+            if (rentalSuccess instanceof HTMLElement) {
+                rentalSuccess.textContent = '';
+            }
+            if (!form.reportValidity()) {
+                return;
+            }
+            const error = form.querySelector('[data-rental-error]');
+            const submit = form.querySelector('button[type="submit"]');
+            const values = new FormData(form);
+            const token = values.get('_csrf');
+            const body = {};
+            const allocations = [];
+            for (const [key, value] of values.entries()) {
+                if (typeof value !== 'string' || value === '' || key === '_csrf') {
+                    continue;
+                }
+                if (key === 'account_choice') {
+                    if (value === 'unallocated') {
+                        body.unallocated = true;
+                    } else {
+                        body.account_id = value;
+                    }
+                } else if (key.startsWith('allocation_')) {
+                    allocations.push({ property_id: key.slice('allocation_'.length), amount: value });
+                } else {
+                    body[key] = value;
+                }
+            }
+            if (allocations.length > 0) {
+                body.allocations = allocations;
+            }
+            if (error instanceof HTMLElement) {
+                error.hidden = true;
+                error.textContent = '';
+            }
+            if (submit instanceof HTMLButtonElement) {
+                submit.disabled = true;
+            }
+            try {
+                const response = await fetch(form.action, {
+                    method: form.dataset.httpMethod ?? 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+                    body: JSON.stringify(body),
+                });
+                const payload = await response.json();
+                if (!response.ok) {
+                    throw new Error(payload.error?.message ?? 'The rental record could not be saved.');
+                }
+                try {
+                    window.sessionStorage.setItem(rentalFlashKey, JSON.stringify({
+                        action: form.action,
+                        method: form.dataset.httpMethod,
+                    }));
+                } catch (exception) {
+                    const status = form.querySelector('.status-message');
+                    if (status instanceof HTMLElement) {
+                        status.textContent = 'Rental record saved. Reload the page to see the update.';
+                        status.focus();
+                    }
+                    console.error('Rental save confirmation could not be preserved.', exception);
+                    return;
+                }
+                window.location.reload();
+            } catch (exception) {
+                if (error instanceof HTMLElement) {
+                    error.textContent = exception instanceof Error ? exception.message : 'The rental record could not be saved.';
+                    error.hidden = false;
+                    error.focus();
+                }
+            } finally {
+                if (submit instanceof HTMLButtonElement) {
+                    submit.disabled = false;
+                }
+            }
+        });
+    });
 })();

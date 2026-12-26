@@ -8,7 +8,9 @@ use InvalidArgumentException;
 
 final readonly class Transaction
 {
-    public const VALID_TYPES = ['income', 'expense', 'transfer', 'card_payment'];
+    public const VALID_TYPES = [
+        'income', 'expense', 'transfer', 'card_payment', 'rental_deposit_receipt', 'rental_deposit_refund',
+    ];
     public const VALID_STATUSES = ['posted', 'void'];
 
     public string $id;
@@ -131,8 +133,8 @@ final readonly class Transaction
         $magnitude = Money::fromIdr($this->amount);
 
         return match ($this->transactionType) {
-            'income' => $this->accountId === $accountId ? $magnitude : $zero,
-            'expense' => $this->accountId === $accountId ? $zero->subtract($magnitude) : $zero,
+            'income', 'rental_deposit_receipt' => $this->accountId === $accountId ? $magnitude : $zero,
+            'expense', 'rental_deposit_refund' => $this->accountId === $accountId ? $zero->subtract($magnitude) : $zero,
             'transfer', 'card_payment' => $this->accountId === $accountId
                 ? $zero->subtract($magnitude)
                 : ($this->counterAccountId === $accountId ? $magnitude : $zero),

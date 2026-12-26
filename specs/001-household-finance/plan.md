@@ -278,6 +278,21 @@ verified `001_initial_schema.sql`; no lower-numbered migration is assumed.
 No constitution violations require exceptions. Exact environment verification
 remains a mandatory planning gate, not a waived requirement.
 
+For Phase 11, represent rent installments and deposit receipts/refunds as
+separately dated, owner-scoped movements with independent canonical links.
+Paid rent and operating costs without an existing link create corresponding
+canonical income/expense records, so general and rental reporting count each
+movement once. Preserve the existing rental summary fields and deposit
+liability classification. Populate charge and deposit summary links only when
+exactly one corresponding movement exists; otherwise leave them null and use
+the individual movement links. Reject overpayments; record advance rent against a
+separate charge. New canonical movements require an explicit account or
+unallocated choice, with a balance warning for the latter. Deposit receipts
+and refunds affect account balances and general net cash flow as liabilities,
+but not income, expenses, or rental net cash flow.
+Shared costs use explicit per-property allocations, with any remainder outside
+the rentals and one underlying expense movement.
+
 Open implementation choices remain explicit and block dependent implementation
 decisions:
 

@@ -11,6 +11,57 @@ use PHPUnit\Framework\TestCase;
 
 final class ReportTotalsTest extends TestCase
 {
+    public function testDepositLiabilityMovementsAreOnlyIncludedInGeneralNetCashFlow(): void
+    {
+        $repository = $this->createMock(ReportRepository::class);
+        $repository->method('findOrCreatePeriod')->willReturn(new ReportPeriod(
+            '77',
+            '42',
+            'monthly',
+            '2026-05-01',
+            '2026-05-31',
+            'source_specific',
+            'earning_period',
+            'due_date'
+        ));
+        $data = $this->emptyData();
+        $data['transactions'] = [
+            $this->transaction('1', '42', 'rental_deposit_receipt', 'posted', '1000', '2026-05-01', 'Deposit'),
+            $this->transaction('2', '42', 'rental_deposit_refund', 'posted', '400', '2026-05-31', 'Refund'),
+            $this->transaction('3', '42', 'rental_deposit_receipt', 'void', '900', '2026-05-31', 'Void'),
+        ];
+        $repository->method('findReportData')->willReturn($data);
+        $report = (new ReportService($repository))->buildReport('42', ['period' => '2026-05']);
+
+        self::assertSame('0', $report['metrics']['income']['amount']);
+        self::assertSame('0', $report['metrics']['actual_spending']['amount']);
+        self::assertSame('600', $report['metrics']['net_cash_flow']['amount']);
+        self::assertSame(2, $report['metrics']['net_cash_flow']['count']);
+        self::assertSame([], $report['metrics']['category_spending']);
+    }
+
+    public function testNetCashFlowDrilldownIdentifiesAndSignsDepositRefund(): void
+    {
+        $repository = $this->createMock(ReportRepository::class);
+        $repository->method('findByOwnerAndId')->willReturn(new ReportPeriod(
+            '77',
+            '42',
+            'monthly',
+            '2026-05-01',
+            '2026-05-31',
+            'source_specific',
+            'earning_period',
+            'due_date'
+        ));
+        $repository->method('findRecords')->willReturn([
+            $this->transaction('2', '42', 'rental_deposit_refund', 'posted', '400', '2026-05-31', 'Refund'),
+        ]);
+        $records = (new ReportService($repository))->findRecords('42', '77', 'net_cash_flow')['records'];
+
+        self::assertSame('-400', $records[0]['amount']);
+        self::assertSame('rental_deposit_refund', $records[0]['transaction_type']);
+    }
+
     public function testItAppliesReceivedAndPaymentDateSelectionsToCustomRanges(): void
     {
         $repository = $this->createMock(ReportRepository::class);

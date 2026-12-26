@@ -46,6 +46,8 @@ $txTypeLabels = [
     'income' => 'Income',
     'expense' => 'Expense',
     'transfer' => 'Transfer (not counted as expense)',
+    'rental_deposit_receipt' => 'Rental deposit receipt (liability)',
+    'rental_deposit_refund' => 'Rental deposit refund (liability)',
     'card_payment' => 'Card payment (not counted as expense)',
 ];
 $reviewLabels = [
@@ -67,6 +69,7 @@ foreach ($accountEntries as $entry) {
     <h2 id="accounts-cash-flow-heading">Cash-flow classification summary</h2>
     <p class="field-help">
         Transfers, card payments, and void records are excluded from income, expenses, and net cash flow so movements are never double counted.
+        Rental deposit receipts and refunds affect net cash flow but are not income or expenses.
     </p>
     <dl class="summary-list accounts-cash-flow-list">
         <div><dt>Posted income</dt><dd><?= $escape($formatIdr((string) $cashFlow['income_total'])) ?></dd></div>

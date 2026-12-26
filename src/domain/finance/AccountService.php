@@ -195,7 +195,7 @@ class AccountService
 
         $type = $input['transaction_type'] ?? null;
 
-        if (!is_string($type) || !in_array($type, Transaction::VALID_TYPES, true)) {
+        if (!is_string($type) || !in_array($type, ['income', 'expense', 'transfer', 'card_payment'], true)) {
             throw new AccountValidationException('transaction_type', 'Select income, expense, transfer, or card payment.');
         }
 
@@ -391,6 +391,8 @@ class AccountService
         $expense = Money::fromIdr('0');
         $transfer = Money::fromIdr('0');
         $cardPayment = Money::fromIdr('0');
+        $depositReceipts = Money::fromIdr('0');
+        $depositRefunds = Money::fromIdr('0');
 
         foreach ($transactions as $transaction) {
             if ($transaction->status !== 'posted') {
@@ -404,6 +406,8 @@ class AccountService
                 'expense' => $expense = $expense->add($amount),
                 'transfer' => $transfer = $transfer->add($amount),
                 'card_payment' => $cardPayment = $cardPayment->add($amount),
+                'rental_deposit_receipt' => $depositReceipts = $depositReceipts->add($amount),
+                'rental_deposit_refund' => $depositRefunds = $depositRefunds->add($amount),
             };
         }
 
@@ -412,7 +416,7 @@ class AccountService
             'expense_total' => (string) $expense,
             'transfer_total' => (string) $transfer,
             'card_payment_total' => (string) $cardPayment,
-            'net_cash_flow' => (string) $income->subtract($expense),
+            'net_cash_flow' => (string) $income->subtract($expense)->add($depositReceipts)->subtract($depositRefunds),
         ];
     }
 
