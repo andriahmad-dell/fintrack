@@ -101,7 +101,8 @@ class AccountRepository
     {
         return $this->database->transaction(function (Database $database) use ($ownerId, $accountId, $updates): Account {
             $existing = $database->fetchOne(
-                'SELECT id FROM accounts WHERE owner_id = :owner_id AND id = :account_id FOR UPDATE',
+                'SELECT id, status, account_type, opening_balance, opening_date FROM accounts '
+                . 'WHERE owner_id = :owner_id AND id = :account_id FOR UPDATE',
                 ['owner_id' => $ownerId, 'account_id' => $accountId]
             );
 
@@ -132,6 +133,18 @@ class AccountRepository
             if ($updated === null) {
                 throw new HttpException(404, 'The account was not found.');
             }
+
+            $before = [
+                'status' => (string) $existing['status'], 'account_type' => (string) $existing['account_type'],
+                'opening_balance' => (string) $existing['opening_balance'], 'opening_date' => (string) $existing['opening_date'],
+            ];
+            $after = [
+                'status' => $updated->status, 'account_type' => $updated->accountType,
+                'opening_balance' => $updated->openingBalance, 'opening_date' => $updated->openingDate,
+            ];
+            $action = $before['status'] !== $after['status']
+                ? ($after['status'] === 'archived' ? 'archived' : 'reactivated') : 'corrected';
+            RecordChangeAudit::append($database, $ownerId, 'account', $accountId, $action, $before, $after);
 
             return $updated;
         });
@@ -188,8 +201,8 @@ class AccountRepository
         return $this->database->transaction(function (Database $database) use ($ownerId, $values): Transaction {
             if ($values['account_id'] !== null) {
                 $account = $database->fetchOne(
-                    'SELECT id FROM accounts WHERE owner_id = :owner_id AND id = :account_id FOR UPDATE',
-                    ['owner_id' => $ownerId, 'account_id' => $values['account_id']]
+                    'SELECT id FROM accounts WHERE owner_id = :owner_id AND id = :account_id AND status = :active_status FOR UPDATE',
+                    ['owner_id' => $ownerId, 'account_id' => $values['account_id'], 'active_status' => 'active']
                 );
 
                 if ($account === null) {
@@ -199,8 +212,8 @@ class AccountRepository
 
             if ($values['counter_account_id'] !== null) {
                 $counter = $database->fetchOne(
-                    'SELECT id FROM accounts WHERE owner_id = :owner_id AND id = :account_id FOR UPDATE',
-                    ['owner_id' => $ownerId, 'account_id' => $values['counter_account_id']]
+                    'SELECT id FROM accounts WHERE owner_id = :owner_id AND id = :account_id AND status = :active_status FOR UPDATE',
+                    ['owner_id' => $ownerId, 'account_id' => $values['counter_account_id'], 'active_status' => 'active']
                 );
 
                 if ($counter === null) {
@@ -210,12 +223,16 @@ class AccountRepository
 
             if ($values['budget_line_item_id'] !== null) {
                 $lineItem = $database->fetchOne(
-                    'SELECT id FROM budget_line_items WHERE owner_id = :owner_id AND id = :id FOR UPDATE',
-                    ['owner_id' => $ownerId, 'id' => $values['budget_line_item_id']]
+                    'SELECT item.id FROM budget_line_items AS item '
+                    . 'INNER JOIN monthly_budgets AS budget ON budget.owner_id = item.owner_id AND budget.id = item.budget_id '
+                    . 'WHERE item.owner_id = :owner_id AND item.id = :id AND budget.status <> :archived_status '
+                    . 'AND item.status = :active_status FOR UPDATE',
+                    ['owner_id' => $ownerId, 'id' => $values['budget_line_item_id'],
+                        'archived_status' => 'archived', 'active_status' => 'active']
                 );
 
                 if ($lineItem === null) {
-                    throw new HttpException(422, 'Select a budget line item that belongs to you.');
+                    throw new HttpException(422, 'Select an available budget line item that belongs to you.');
                 }
             }
 
@@ -313,6 +330,9 @@ class AccountRepository
                     }
 
                     $account = $this->hydrateAccount($accountRow);
+                    if ($account->status !== 'active') {
+                        throw new HttpException(409, 'Archived accounts cannot receive new snapshots.');
+                    }
                     $transactions = $this->findTransactionsByOwner($ownerId, $accountId);
                     $existingSnapshots = $this->findSnapshotsByOwner($ownerId, $accountId);
                     $reconciliation = $reconciler($account, $transactions, $existingSnapshots);

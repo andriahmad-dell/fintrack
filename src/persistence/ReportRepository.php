@@ -75,6 +75,7 @@ class ReportRepository
      *     bills: list<array<string, mixed>>,
      *     budgets: list<array<string, mixed>>,
      *     budget_transactions: list<array<string, mixed>>,
+     *     contributions: list<array<string, mixed>>,
      *     snapshots: list<array<string, mixed>>
      * }
      */
@@ -84,10 +85,10 @@ class ReportRepository
         $endMonth = substr($selection['end_date'], 0, 7);
         $incomeSql = match ($selection['income_basis']) {
             'earning_period' => 'SELECT id, owner_id, income_type, amount, earning_period, received_date, source_name '
-                . 'FROM income_records WHERE owner_id = :owner_id '
+                . 'FROM income_records WHERE owner_id = :owner_id AND status = \'active\' '
                 . 'AND earning_period BETWEEN :start_month AND :end_month ORDER BY earning_period, id',
             'received_date' => 'SELECT id, owner_id, income_type, amount, earning_period, received_date, source_name '
-                . 'FROM income_records WHERE owner_id = :owner_id AND received_date BETWEEN :start_date AND :end_date '
+                . 'FROM income_records WHERE owner_id = :owner_id AND status = \'active\' AND received_date BETWEEN :start_date AND :end_date '
                 . 'ORDER BY received_date, id',
             default => throw new RuntimeException('The report income date basis is invalid.'),
         };
@@ -99,7 +100,7 @@ class ReportRepository
                 'end_date' => $selection['end_date'],
             ];
         $billDate = $selection['bill_basis'] === 'payment_date' ? 'paid_date' : 'due_date';
-        $billStatusCondition = $selection['bill_basis'] === 'payment_date' ? ' AND status = \'paid\'' : '';
+        $billStatusCondition = $selection['bill_basis'] === 'payment_date' ? ' AND status = \'paid\'' : ' AND status <> \'cancelled\'';
         $bills = $this->database->fetchAll(
             'SELECT id, owner_id, name, category, status, due_date, paid_date, actual_amount '
             . 'FROM bills WHERE owner_id = :owner_id AND ' . $billDate . ' BETWEEN :start_date AND :end_date'
@@ -168,6 +169,11 @@ class ReportRepository
                     'end_date' => $selection['end_date'],
                 ]
             ),
+            'contributions' => $this->database->fetchAll(
+                'SELECT id, owner_id, category, amount, date FROM contributions '
+                . 'WHERE owner_id = :owner_id AND date BETWEEN :start_date AND :end_date ORDER BY date, id',
+                ['owner_id' => $ownerId, 'start_date' => $selection['start_date'], 'end_date' => $selection['end_date']]
+            ),
         ];
 
         return $return;
@@ -191,6 +197,11 @@ class ReportRepository
         ];
 
         return match ($metric) {
+            'contributions' => $this->database->fetchAll(
+                'SELECT id, owner_id, category, amount, date FROM contributions '
+                . 'WHERE owner_id = :owner_id AND date BETWEEN :start_date AND :end_date ORDER BY date, id',
+                $rangeParameters
+            ),
             'income' => $this->findIncomeRecords($ownerId, $selection),
             'actual_spending', 'category_spending' => $this->database->fetchAll(
                 'SELECT id, owner_id, transaction_type, status, amount, date, category '
@@ -281,7 +292,7 @@ class ReportRepository
         if ($selection['income_basis'] === 'earning_period') {
             return $this->database->fetchAll(
                 'SELECT id, owner_id, income_type, amount, earning_period, received_date, source_name '
-                . 'FROM income_records WHERE owner_id = :owner_id '
+                . 'FROM income_records WHERE owner_id = :owner_id AND status = \'active\' '
                 . 'AND earning_period BETWEEN :start_month AND :end_month ORDER BY earning_period, id',
                 [
                     'owner_id' => $ownerId,
@@ -293,7 +304,7 @@ class ReportRepository
 
         return $this->database->fetchAll(
             'SELECT id, owner_id, income_type, amount, earning_period, received_date, source_name '
-            . 'FROM income_records WHERE owner_id = :owner_id AND received_date BETWEEN :start_date AND :end_date '
+            . 'FROM income_records WHERE owner_id = :owner_id AND status = \'active\' AND received_date BETWEEN :start_date AND :end_date '
             . 'ORDER BY received_date, id',
             [
                 'owner_id' => $ownerId,
@@ -310,7 +321,7 @@ class ReportRepository
     private function findBillRecords(string $ownerId, array $selection): array
     {
         $dateColumn = $selection['bill_basis'] === 'payment_date' ? 'paid_date' : 'due_date';
-        $statusCondition = $selection['bill_basis'] === 'payment_date' ? ' AND status = \'paid\'' : '';
+        $statusCondition = $selection['bill_basis'] === 'payment_date' ? ' AND status = \'paid\'' : ' AND status <> \'cancelled\'';
 
         return $this->database->fetchAll(
             'SELECT id, owner_id, name, category, status, due_date, paid_date, actual_amount '

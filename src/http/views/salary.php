@@ -121,7 +121,7 @@ $formatIdr = static function (string $amount): string {
                                 <h3 id="salary-<?= $escape($income->id) ?>-heading">
                                     <?= $escape($income->sourceName ?? 'Salary') ?>
                                 </h3>
-                                <p><?= $escape($income->earningPeriod) ?></p>
+                                <p><?= $escape($income->earningPeriod) ?> &middot; <?= $escape($income->status) ?></p>
                             </div>
                             <strong><?= $escape($formatIdr($income->amount)) ?></strong>
                         </header>
@@ -172,6 +172,35 @@ $formatIdr = static function (string $amount): string {
                             <?php endif; ?>
                         </div>
 
+                        <?php if ($income->changeable): ?>
+                        <details>
+                            <summary>Correct salary</summary>
+                            <form class="entry-form salary-form" action="/income/<?= $escape(rawurlencode($income->id)) ?>" method="post" data-salary-json-form data-http-method="PUT" data-salary-correction novalidate>
+                                <input type="hidden" name="_csrf" value="<?= $escape($csrfToken) ?>">
+                                <p class="field-error" data-salary-global-error role="alert" tabindex="-1" hidden></p>
+                                <p class="field-help">All components must reconcile to take-home pay. Income totals will update; the ledger will not change. Linked and approved records cannot be changed.</p>
+                                <div class="form-field"><label>Take-home amount (IDR) <input name="amount" value="<?= $escape($income->amount) ?>" inputmode="numeric" required></label></div>
+                                <div class="form-field"><label>Earning period <input type="month" name="earning_period" value="<?= $escape($income->earningPeriod) ?>" required></label></div>
+                                <div class="form-field"><label>Received date <input type="date" name="received_date" value="<?= $escape($income->receivedDate ?? '') ?>"></label></div>
+                                <?php foreach ($income->components as $component): ?>
+                                <fieldset data-salary-component>
+                                    <legend>Component <?= $escape($component->id) ?></legend>
+                                    <input type="hidden" data-component-id value="<?= $escape($component->id) ?>">
+                                    <div class="form-field"><label>Type <input data-component-type value="<?= $escape($component->componentType) ?>" maxlength="60" required></label></div>
+                                    <div class="form-field"><label>Amount (IDR) <input data-component-amount value="<?= $escape($component->amount) ?>" inputmode="numeric" required></label></div>
+                                    <div class="form-field"><label>Notes <textarea data-component-notes><?= $escape($component->notes ?? '') ?></textarea></label></div>
+                                </fieldset>
+                                <?php endforeach; ?>
+                                <button class="button button-secondary" type="submit">Save correction</button>
+                                <p class="status-message" role="status" aria-live="polite"></p>
+                            </form>
+                        </details>
+                        <form class="entry-form salary-form" action="/income/<?= $escape(rawurlencode($income->id)) ?>/void" method="post" data-salary-json-form data-confirm="Void this salary? Its history will be retained." novalidate>
+                            <input type="hidden" name="_csrf" value="<?= $escape($csrfToken) ?>">
+                            <p class="field-error" data-salary-global-error role="alert" tabindex="-1" hidden></p>
+                            <button class="button button-secondary" type="submit">Void salary</button>
+                            <p class="status-message" role="status" aria-live="polite"></p>
+                        </form>
                         <form
                             class="entry-form salary-form salary-component-form"
                             action="/income/<?= $escape(rawurlencode($income->id)) ?>/components"
@@ -237,6 +266,7 @@ $formatIdr = static function (string $amount): string {
                             <button class="button button-secondary" type="submit">Save component</button>
                             <p class="status-message" role="status" aria-live="polite"></p>
                         </form>
+                        <?php endif; ?>
                     </article>
                 <?php endforeach; ?>
             </div>

@@ -30,15 +30,22 @@ final class RentalController
         $router->get('/rentals/reports', fn (array $parameters, array $context): Response => $this->report($context));
         $router->post('/rentals/properties', fn (array $parameters, array $context): Response => $this->write($context, 'property'));
         $router->patch('/rentals/properties/{id}', fn (array $p, array $c): Response => $this->write($c, 'update_property', $p['id']));
+        $router->post('/rentals/properties/{id}/archive', fn (array $p, array $c): Response => $this->write($c, 'archive_property', $p['id']));
         $router->post('/rentals/tenants', fn (array $parameters, array $context): Response => $this->write($context, 'tenant'));
         $router->delete('/rentals/tenants/{id}/alias', fn (array $p, array $c): Response => $this->write($c, 'clear_alias', null, $p['id']));
         $router->post('/rentals/{property_id}/leases', fn (array $p, array $c): Response => $this->write($c, 'lease', $p['property_id']));
         $router->post('/rentals/{property_id}/vacancies', fn (array $p, array $c): Response => $this->write($c, 'vacancy', $p['property_id']));
         $router->post('/rentals/{property_id}/charges', fn (array $p, array $c): Response => $this->write($c, 'charge', $p['property_id']));
+        $router->put('/rentals/{property_id}/charges/{id}', fn (array $p, array $c): Response => $this->write($c, 'correct_charge', $p['property_id'], $p['id']));
+        $router->post('/rentals/{property_id}/charges/{id}/cancel', fn (array $p, array $c): Response => $this->write($c, 'cancel_charge', $p['property_id'], $p['id']));
         $router->post('/rentals/{property_id}/charges/{id}/payments', fn (array $p, array $c): Response => $this->write($c, 'payment', $p['property_id'], $p['id']));
         $router->post('/rentals/{property_id}/deposits', fn (array $p, array $c): Response => $this->write($c, 'deposit', $p['property_id']));
+        $router->put('/rentals/{property_id}/deposits/{id}', fn (array $p, array $c): Response => $this->write($c, 'correct_deposit', $p['property_id'], $p['id']));
+        $router->post('/rentals/{property_id}/deposits/{id}/cancel', fn (array $p, array $c): Response => $this->write($c, 'cancel_deposit', $p['property_id'], $p['id']));
         $router->post('/rentals/{property_id}/deposits/{id}/movements', fn (array $p, array $c): Response => $this->write($c, 'deposit_movement', $p['property_id'], $p['id']));
         $router->post('/rentals/{property_id}/costs', fn (array $p, array $c): Response => $this->write($c, 'cost', $p['property_id']));
+        $router->put('/rentals/{property_id}/costs/{id}', fn (array $p, array $c): Response => $this->write($c, 'correct_cost', $p['property_id'], $p['id']));
+        $router->post('/rentals/{property_id}/costs/{id}/cancel', fn (array $p, array $c): Response => $this->write($c, 'cancel_cost', $p['property_id'], $p['id']));
     }
 
     /** @param array<string, mixed> $context */
@@ -99,7 +106,7 @@ final class RentalController
         if (($body['unallocated'] ?? false) === true) {
             $payload['warning'] = 'Unallocated movements do not change an account balance.';
         }
-        $isUpdate = in_array($operation, ['clear_alias', 'update_property'], true)
+        $isUpdate = in_array($operation, ['clear_alias', 'update_property', 'archive_property', 'correct_charge', 'cancel_charge', 'correct_deposit', 'cancel_deposit', 'correct_cost', 'cancel_cost'], true)
             || ($operation === 'lease' && !empty($body['lease_id']));
         return Response::json($payload, $isUpdate ? 200 : 201);
     }

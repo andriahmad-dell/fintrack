@@ -25,6 +25,8 @@ $navigationItems = [
     'consumption' => ['label' => 'Consumption', 'href' => '/consumption'],
     'rentals' => ['label' => 'Rentals', 'href' => '/rentals'],
     'goals' => ['label' => 'Goals', 'href' => '/goals'],
+    'zakat' => ['label' => 'Zakat estimate', 'href' => '/zakat'],
+    'contributions' => ['label' => 'Giving', 'href' => '/contributions'],
 ];
 
 if (!array_key_exists($currentPage, $navigationItems)) {

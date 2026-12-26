@@ -41,7 +41,9 @@ final readonly class IncomeRecord
         ?string $transactionId,
         ?string $seedSourceKey,
         ?string $seedPayloadHash,
-        public array $components
+        public array $components,
+        public string $status = 'active',
+        public bool $changeable = false
     ) {
         self::assertId($id, 'IncomeRecord.id');
         self::assertId($ownerId, 'IncomeRecord.owner_id');
@@ -50,6 +52,9 @@ final readonly class IncomeRecord
 
         if (!in_array($incomeType, ['salary', 'other'], true)) {
             throw new InvalidArgumentException('IncomeRecord.income_type is invalid.');
+        }
+        if (!in_array($status, ['active', 'void'], true)) {
+            throw new InvalidArgumentException('IncomeRecord.status is invalid.');
         }
 
         try {
@@ -172,6 +177,7 @@ final readonly class IncomeRecord
             'fiscal_year' => $this->fiscalYear,
             'fiscal_quarter' => $this->fiscalQuarter,
             'transaction_id' => $this->transactionId,
+            'status' => $this->status,
             'components' => array_map(
                 static fn (SalaryComponent $component): array => $component->toArray(),
                 $this->components

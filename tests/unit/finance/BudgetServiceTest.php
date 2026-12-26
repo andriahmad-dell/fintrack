@@ -179,6 +179,7 @@ final class BudgetServiceTest extends TestCase
                 'name' => 'Groceries',
                 'category' => 'Household',
                 'planned_amount' => $planned,
+                'status' => 'active',
                 'seed_source_key' => $seedKey,
                 'seed_payload_hash' => $seedKey === null ? null : str_repeat('a', 64),
             ]],

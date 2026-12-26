@@ -200,6 +200,9 @@ foreach ($accountEntries as $entry) {
                     <option value="">Select an account</option>
                     <?php foreach ($accountEntries as $entry): ?>
                         <?php /** @var Account $account */ $account = $entry['account']; ?>
+                        <?php if ($account->status !== 'active') {
+                            continue;
+                        } ?>
                         <option value="<?= $escape($account->id) ?>">
                             <?= $escape($account->name) ?> (<?= $escape($typeLabels[$account->accountType] ?? $account->accountType) ?>)
                         </option>
@@ -402,6 +405,9 @@ foreach ($accountEntries as $entry) {
                     <option value="">Select an account</option>
                     <?php foreach ($accountEntries as $entry): ?>
                         <?php /** @var Account $account */ $account = $entry['account']; ?>
+                        <?php if ($account->status !== 'active') {
+                            continue;
+                        } ?>
                         <option value="<?= $escape($account->id) ?>"><?= $escape($account->name) ?></option>
                     <?php endforeach; ?>
                 </select>
@@ -413,6 +419,9 @@ foreach ($accountEntries as $entry) {
                     <option value="">Not applicable</option>
                     <?php foreach ($accountEntries as $entry): ?>
                         <?php /** @var Account $account */ $account = $entry['account']; ?>
+                        <?php if ($account->status !== 'active') {
+                            continue;
+                        } ?>
                         <option value="<?= $escape($account->id) ?>"><?= $escape($account->name) ?></option>
                     <?php endforeach; ?>
                 </select>

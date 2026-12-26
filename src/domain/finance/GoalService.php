@@ -62,6 +62,31 @@ class GoalService
         );
     }
 
+    /** @param array<string, mixed> $input
+     *  @return array<string, mixed>
+     */
+    public function correctEntry(string $ownerId, string $entryId, array $input): array
+    {
+        GoalValidation::id($ownerId, 'owner_id');
+        GoalValidation::id($entryId, 'id');
+        $this->allowed($input, ['date', 'amount']);
+        return $this->repository->correctEntry(
+            $ownerId,
+            $entryId,
+            GoalValidation::date($input['date'] ?? null, 'date'),
+            GoalValidation::amount($input['amount'] ?? null, 'amount')
+        );
+    }
+
+    /** @return array<string, mixed> */
+    public function deleteEntry(string $ownerId, string $entryId, array $input): array
+    {
+        GoalValidation::id($ownerId, 'owner_id');
+        GoalValidation::id($entryId, 'id');
+        $this->allowed($input, []);
+        return $this->repository->deleteEntry($ownerId, $entryId);
+    }
+
     public function archive(string $ownerId, string $goalId, array $input): Goal
     {
         GoalValidation::id($ownerId, 'owner_id');

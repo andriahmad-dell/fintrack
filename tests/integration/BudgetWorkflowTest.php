@@ -40,6 +40,14 @@ final class BudgetWorkflowTest extends TestCase
     protected function tearDown(): void
     {
         if ($this->database !== null) {
+            foreach ($this->createdOwners as [$ownerId]) {
+                if ($ownerId !== '') {
+                    $this->database->execute(
+                        'DELETE FROM record_change_audit WHERE owner_id = :owner_id AND record_type = :record_type',
+                        ['owner_id' => $ownerId, 'record_type' => 'budget']
+                    );
+                }
+            }
             foreach ($this->createdTransactionNotes as [$ownerId, $notes]) {
                 $this->database->execute(
                     'DELETE FROM transactions WHERE owner_id = :owner_id AND notes = :notes',
@@ -250,6 +258,24 @@ final class BudgetWorkflowTest extends TestCase
             self::assertSame('year_month', $exception->field);
         }
 
+        $retired = $service->retireLine($ownerA, $budgetA->id, $lineItemA['id']);
+        self::assertSame('retired', $retired->lineItems()[0]['status']);
+        self::assertSame('2500', $retired->lineItems()[0]['planned_amount']);
+        self::assertSame('300', (string) $retired->actualAmount($lineItemA['id']));
+        self::assertSame('2200', (string) $retired->variance($lineItemA['id']));
+        $archived = $service->archive($ownerA, $budgetA->id);
+        self::assertSame('archived', $archived->status);
+        self::assertSame('300', (string) $archived->actualAmount($lineItemA['id']));
+        try {
+            $service->update($ownerA, $budgetA->id, [
+                'line_items' => [['id' => $lineItemA['id'], 'name' => 'Synthetic groceries A',
+                    'category' => 'Household', 'planned_amount' => '1']],
+            ]);
+            self::fail('An archived budget was edited.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->statusCode());
+        }
+
         self::assertSame('2500', $service->findForMonth($ownerA, '2098-06')->lineItems()[0]['planned_amount']);
     }
 
@@ -340,6 +366,7 @@ final class BudgetWorkflowTest extends TestCase
             'income_records',
             'income_sources',
             'monthly_budgets',
+            'record_change_audit',
             'salary_components',
             'transactions',
             'users',
@@ -355,11 +382,11 @@ final class BudgetWorkflowTest extends TestCase
             || (int) $pdo->query(
                 'SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS '
                 . 'WHERE CONSTRAINT_SCHEMA = DATABASE()'
-            )->fetchColumn() !== 21
+            )->fetchColumn() !== 22
             || (int) $pdo->query(
                 'SELECT COUNT(DISTINCT CONCAT(TABLE_NAME, \':\', INDEX_NAME)) '
                 . 'FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE()'
-            )->fetchColumn() !== 47
+            )->fetchColumn() !== 49
         ) {
             self::fail('The budget integration schema does not match the verified migration.');
         }
@@ -372,6 +399,19 @@ final class BudgetWorkflowTest extends TestCase
 
         if ($monthIndex !== ['owner_id', 'year_month']) {
             self::fail('The unique owner/month constraint is missing or differs from the migration.');
+        }
+
+        $lineStatus = $pdo->query(
+            "SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+            . "AND TABLE_NAME = 'budget_line_items' AND COLUMN_NAME = 'status'"
+        )->fetchColumn();
+        $auditAction = $pdo->query(
+            "SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() "
+            . "AND TABLE_NAME = 'record_change_audit' AND COLUMN_NAME = 'action'"
+        )->fetchColumn();
+        if ($lineStatus !== "enum('active','retired')"
+            || $auditAction !== "enum('corrected','archived','reactivated','retired')") {
+            self::fail('The budget integration schema requires the drafted 011 and 012 definitions.');
         }
     }
 

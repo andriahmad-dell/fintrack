@@ -20,6 +20,19 @@ final class BillContractTest extends TestCase
     private const OWNER_ID = '42';
     private const CSRF_TOKEN = 'f3a8152f40f8c66ad7955bed8b749e8a10c0e7b5f9c0f2e8d2f0e8b3a7d6f1c2';
 
+    public function testOccurrenceCorrectionAndCancellationAreOwnerScopedAndConflictsAreReported(): void
+    {
+        $service = $this->createMock(BillService::class);
+        $body = ['name' => 'Electricity', 'category' => 'Utilities', 'due_date' => '2098-01-31'];
+        $service->expects(self::once())->method('correctOccurrence')->with(self::OWNER_ID, '31', $body)
+            ->willReturn($this->bill());
+        $service->expects(self::once())->method('cancelOccurrence')->with(self::OWNER_ID, '31')
+            ->willThrowException(new BillConflictException('status', 'A linked bill cannot be cancelled.'));
+        $router = $this->router($service);
+        self::assertSame(200, $router->dispatch('PUT', '/bills/31', $this->context($body))->status());
+        self::assertSame(409, $router->dispatch('POST', '/bills/31/cancel', $this->context([]))->status());
+    }
+
     public function testOneTimeBillCreationDoesNotRequireSettlementFields(): void
     {
         $service = $this->createMock(BillService::class);
@@ -49,6 +62,42 @@ final class BillContractTest extends TestCase
         self::assertSame('2098-01-31', $payload['bill']['due_date']);
         self::assertNull($payload['bill']['paid_date']);
         self::assertNull($payload['bill']['actual_amount']);
+    }
+
+    public function testOccurrenceCancellationAndInvalidOrMissingCorrections(): void
+    {
+        $service = $this->createMock(BillService::class);
+        $cancelled = new Bill(
+            '31',
+            self::OWNER_ID,
+            null,
+            'Electricity',
+            'Utilities',
+            'one_time',
+            'cancelled',
+            '2098-01-31',
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+        );
+        $service->expects(self::once())->method('cancelOccurrence')->with(self::OWNER_ID, '31')->willReturn($cancelled);
+        $service->expects(self::exactly(2))->method('correctOccurrence')->willReturnCallback(
+            static function (string $owner, string $id, array $input): Bill {
+                if ($id === '999') {
+                    throw new \FinTrack\Support\HttpException(404, 'Bill not found.');
+                }
+                throw new BillValidationException('due_date', 'Select a valid due date.');
+            }
+        );
+        $router = $this->router($service);
+        $response = $router->dispatch('POST', '/bills/31/cancel', $this->context([]));
+        self::assertSame(200, $response->status());
+        self::assertSame('cancelled', json_decode($response->body(), true, flags: JSON_THROW_ON_ERROR)['bill']['status']);
+        self::assertSame(404, $router->dispatch('PUT', '/bills/999', $this->context([]))->status());
+        self::assertSame(422, $router->dispatch('PUT', '/bills/31', $this->context(['due_date' => 'bad']))->status());
     }
 
     public function testOccurrenceApprovalRequiresAndUsesExpectedDueDate(): void
@@ -207,6 +256,9 @@ final class BillContractTest extends TestCase
         self::assertStringContainsString('Bills due or paid in 2098-02', $response->body());
         self::assertStringContainsString('Electricity', $response->body());
         self::assertStringContainsString('Settle bill', $response->body());
+        self::assertStringContainsString('action="/bills/31"', $response->body());
+        self::assertStringContainsString('action="/bills/31/cancel"', $response->body());
+        self::assertStringContainsString('data-http-method="PUT"', $response->body());
     }
 
     public function testMutationRoutesRequireCsrfToken(): void
@@ -218,6 +270,18 @@ final class BillContractTest extends TestCase
         ]);
 
         self::assertSame(419, $response->status());
+    }
+
+    public function testLinkedBillDoesNotOfferCorrectionOrCancellation(): void
+    {
+        $service = $this->createMock(BillService::class);
+        $service->method('findForMonth')->willReturn([$this->bill('31', null, 'one_time', false)]);
+        $service->method('findSeries')->willReturn([]);
+        $service->method('findPaymentAccounts')->willReturn([]);
+        $response = $this->router($service)->dispatch('GET', '/bills', $this->context([], ['month' => '2098-02']));
+        self::assertSame(200, $response->status());
+        self::assertStringNotContainsString('action="/bills/31/cancel"', $response->body());
+        self::assertStringNotContainsString('action="/bills/31"', $response->body());
     }
 
     public function testMutationRoutesRequireAnAuthenticatedOwner(): void
@@ -259,7 +323,7 @@ final class BillContractTest extends TestCase
         ];
     }
 
-    private function bill(string $id = '31', ?string $seriesId = null, string $recurrence = 'one_time'): Bill
+    private function bill(string $id = '31', ?string $seriesId = null, string $recurrence = 'one_time', bool $changeable = true): Bill
     {
         return new Bill(
             id: $id,
@@ -275,7 +339,8 @@ final class BillContractTest extends TestCase
             paymentAccountId: null,
             paymentMethod: null,
             transactionId: null,
-            notes: null
+            notes: null,
+            changeable: $changeable
         );
     }
 

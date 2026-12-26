@@ -11,6 +11,34 @@ use PHPUnit\Framework\TestCase;
 
 final class ReportTotalsTest extends TestCase
 {
+    public function testContributionTotalsDoNotAddAnotherCashMovement(): void
+    {
+        $repository = $this->createMock(ReportRepository::class);
+        $repository->method('findOrCreatePeriod')->willReturn(new ReportPeriod(
+            '77',
+            '42',
+            'monthly',
+            '2026-05-01',
+            '2026-05-31',
+            'source_specific',
+            'earning_period',
+            'due_date'
+        ));
+        $data = $this->emptyData();
+        $data['transactions'] = [$this->transaction('1', '42', 'expense', 'posted', '300', '2026-05-01', 'Giving')];
+        $data['contributions'] = [
+            ['id' => '1', 'owner_id' => '42', 'category' => 'zakat', 'amount' => '300', 'date' => '2026-05-01'],
+            ['id' => '2', 'owner_id' => '43', 'category' => 'infaq', 'amount' => '700', 'date' => '2026-05-01'],
+            ['id' => '3', 'owner_id' => '42', 'category' => 'waqf', 'amount' => '50', 'date' => '2026-06-01'],
+        ];
+        $repository->method('findReportData')->willReturn($data);
+        $report = (new ReportService($repository))->buildReport('42', ['period' => '2026-05']);
+        self::assertSame('300', $report['metrics']['contributions']['amount']);
+        self::assertSame([['category' => 'zakat', 'amount' => '300']], $report['metrics']['contributions']['categories']);
+        self::assertSame('300', $report['metrics']['actual_spending']['amount']);
+        self::assertSame('-300', $report['metrics']['net_cash_flow']['amount']);
+    }
+
     public function testDepositLiabilityMovementsAreOnlyIncludedInGeneralNetCashFlow(): void
     {
         $repository = $this->createMock(ReportRepository::class);
@@ -264,6 +292,7 @@ final class ReportTotalsTest extends TestCase
                 'difference' => '100',
                 'review_status' => 'unreviewed',
             ]],
+            'contributions' => [],
         ];
     }
 
@@ -279,6 +308,7 @@ final class ReportTotalsTest extends TestCase
             'budgets' => [],
             'budget_transactions' => [],
             'snapshots' => [],
+            'contributions' => [],
         ];
     }
 

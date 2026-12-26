@@ -40,7 +40,8 @@ class OtherIncomeRepository
             . 'income.earning_period, income.received_date, '
             . 'COALESCE(income.source_name, source.name) AS source_name, income.notes, '
             . 'income.fiscal_year, income.fiscal_quarter, income.transaction_id, '
-            . 'income.seed_source_key, income.seed_payload_hash '
+            . 'income.seed_source_key, income.seed_payload_hash, income.status, '
+            . IncomeMutationGuard::reviewAvailabilitySql() . ' AS changeable '
             . 'FROM income_records AS income '
             . 'LEFT JOIN income_sources AS source '
             . 'ON source.owner_id = income.owner_id AND source.id = income.source_id '
@@ -108,6 +109,35 @@ class OtherIncomeRepository
         );
     }
 
+    /** @param array{amount: string, earning_period: string, received_date: string}|null $values */
+    public function change(string $ownerId, string $incomeId, ?array $values): IncomeRecord
+    {
+        return $this->database->transaction(function (Database $database) use ($ownerId, $incomeId, $values): IncomeRecord {
+            $row = IncomeMutationGuard::lock($database, $ownerId, $incomeId, 'other');
+            $parameters = ['owner_id' => $ownerId, 'income_id' => $incomeId];
+            $before = ['amount' => (string) $row['amount'], 'earning_period' => (string) $row['earning_period'],
+                'received_date' => $row['received_date'], 'status' => 'active'];
+            if ($values === null) {
+                $database->execute(
+                    'UPDATE income_records SET status = :status WHERE owner_id = :owner_id AND id = :income_id',
+                    $parameters + ['status' => 'void']
+                );
+                $after = $before;
+                $after['status'] = 'void';
+            } else {
+                $database->execute(
+                    'UPDATE income_records SET amount = :amount, earning_period = :earning_period, received_date = :received_date '
+                    . 'WHERE owner_id = :owner_id AND id = :income_id',
+                    $parameters + $values
+                );
+                $after = $values + ['status' => 'active'];
+            }
+            RecordChangeAudit::append($database, $ownerId, 'income', $incomeId, $values === null ? 'voided' : 'corrected', $before, $after);
+            return $this->findByOwnerAndId($ownerId, $incomeId)
+                ?? throw new RuntimeException('The changed income could not be loaded.');
+        });
+    }
+
     private function findByOwnerAndId(string $ownerId, string $incomeId): ?IncomeRecord
     {
         $row = $this->database->fetchOne(
@@ -115,7 +145,7 @@ class OtherIncomeRepository
             . 'income.earning_period, income.received_date, '
             . 'COALESCE(income.source_name, source.name) AS source_name, income.notes, '
             . 'income.fiscal_year, income.fiscal_quarter, income.transaction_id, '
-            . 'income.seed_source_key, income.seed_payload_hash '
+            . 'income.seed_source_key, income.seed_payload_hash, income.status '
             . 'FROM income_records AS income '
             . 'LEFT JOIN income_sources AS source '
             . 'ON source.owner_id = income.owner_id AND source.id = income.source_id '
@@ -146,7 +176,9 @@ class OtherIncomeRepository
             transactionId: $row['transaction_id'] === null ? null : (string) $row['transaction_id'],
             seedSourceKey: $row['seed_source_key'] === null ? null : (string) $row['seed_source_key'],
             seedPayloadHash: $row['seed_payload_hash'] === null ? null : (string) $row['seed_payload_hash'],
-            components: []
+            components: [],
+            status: (string) $row['status'],
+            changeable: (bool) ($row['changeable'] ?? false)
         );
     }
 

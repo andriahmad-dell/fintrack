@@ -149,4 +149,19 @@ final class AccountTransactionTest extends TestCase
         self::assertSame('0', $summary['expense_total']);
         self::assertSame('600', $summary['net_cash_flow']);
     }
+
+    public function testArchivedAccountsRemainInHistoricalBalancesAndTransfers(): void
+    {
+        $archived = new Account('10', '42', 'Old', null, 'bank', null, '1000', '2026-01-01', 'archived');
+        $active = new Account('11', '42', 'Current', null, 'bank', null, '500', '2026-01-01', 'active');
+        $transfer = new Transaction('1', '42', 'transfer', 'posted', '200', '2026-02-01', 'Move', '10', '11');
+        $repository = $this->createMock(AccountRepository::class);
+        $repository->method('findAllAccounts')->with('42')->willReturn([$archived, $active]);
+        $repository->method('findTransactionsByOwner')->with('42')->willReturn([$transfer]);
+        $repository->method('findSnapshotsByOwner')->with('42')->willReturn([]);
+        $overview = (new AccountService($repository))->buildOverview('42');
+        self::assertSame(['800', '700'], array_column($overview['accounts'], 'live_balance'));
+        self::assertSame('200', $overview['cash_flow']['transfer_total']);
+        self::assertSame('0', $overview['cash_flow']['net_cash_flow']);
+    }
 }

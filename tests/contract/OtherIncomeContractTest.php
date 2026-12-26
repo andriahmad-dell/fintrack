@@ -13,13 +13,48 @@ use FinTrack\Domain\Finance\OtherIncomeValidationException;
 use FinTrack\Http\Controllers\OtherIncomeController;
 use FinTrack\Http\Middleware\SecurityMiddleware;
 use FinTrack\Http\Router;
+use FinTrack\Persistence\Database;
+use FinTrack\Persistence\OtherIncomeRepository;
 use FinTrack\Support\ErrorHandler;
+use FinTrack\Tests\Support\SalaryComponentPdo;
 use PHPUnit\Framework\TestCase;
 
 final class OtherIncomeContractTest extends TestCase
 {
     private const OWNER_ID = '42';
     private const CSRF_TOKEN = 'f3a8152f40f8c66ad7955bed8b749e8a10c0e7b5f9c0f2e8d2f0e8b3a7d6f1c2';
+
+    public function testCorrectAndVoidAreOwnerScopedAndProtectedIncomeReturnsConflict(): void
+    {
+        $service = $this->createMock(OtherIncomeService::class);
+        $body = ['amount' => '15000', 'earning_period' => '2098-01', 'received_date' => '2098-02-03'];
+        $service->expects(self::once())->method('correct')->with(self::OWNER_ID, '31', $body)->willReturn($this->income());
+        $service->expects(self::once())->method('void')->with(self::OWNER_ID, '31')
+            ->willThrowException(new \FinTrack\Support\HttpException(409, 'Linked income.'));
+        $router = $this->router($service, $this->createMock(IncomeSourceService::class));
+        self::assertSame(200, $router->dispatch('PUT', '/other-income/31', $this->context($body))->status());
+        self::assertSame(409, $router->dispatch('POST', '/other-income/31/void', $this->context([]))->status());
+    }
+
+    public function testOtherIncomeRoutesPreserveLinkedAndForeignRecords(): void
+    {
+        $pdo = new SalaryComponentPdo();
+        $pdo->salary['income_type'] = 'other';
+        $pdo->salary['transaction_id'] = '5';
+        $pdo->components = [];
+        $router = $this->router(new OtherIncomeService(new OtherIncomeRepository(new Database($pdo))), $this->createMock(IncomeSourceService::class));
+        $body = ['amount' => '90000', 'earning_period' => '2026-06', 'received_date' => '2026-06-30'];
+        $before = [$pdo->salary, $pdo->audit];
+        self::assertSame(409, $router->dispatch('PUT', '/other-income/12', $this->context($body))->status());
+        self::assertSame(409, $router->dispatch('POST', '/other-income/12/void', $this->context([]))->status());
+        $foreign = $this->context($body);
+        $foreign['session']['user_id'] = '43';
+        self::assertSame(404, $router->dispatch('PUT', '/other-income/12', $foreign)->status());
+        $body['received_date'] = 'not-a-date';
+        self::assertSame(422, $router->dispatch('PUT', '/other-income/12', $this->context($body))->status());
+        self::assertSame($before, [$pdo->salary, $pdo->audit]);
+        self::assertSame(0, $pdo->commits);
+    }
 
     public function testReviewUsesTheRequestedPeriodBasisAndShowsTheSource(): void
     {
@@ -44,6 +79,9 @@ final class OtherIncomeContractTest extends TestCase
         self::assertStringContainsString('received date', strtolower($response->body()));
         self::assertStringContainsString('Consulting', $response->body());
         self::assertStringContainsString('2098-01', $response->body());
+        self::assertStringContainsString('action="/other-income/31"', $response->body());
+        self::assertStringContainsString('action="/other-income/31/void"', $response->body());
+        self::assertStringContainsString('data-http-method="PUT"', $response->body());
     }
 
     public function testOtherIncomeCreationUsesTheAuthenticatedOwnerAndReturnsBothDates(): void
@@ -78,6 +116,22 @@ final class OtherIncomeContractTest extends TestCase
         self::assertSame('2098-01', $payload['income']['earning_period']);
         self::assertSame('2098-02-03', $payload['income']['received_date']);
         self::assertSame('other', $payload['income']['income_type']);
+    }
+
+    public function testProtectedOtherIncomeDoesNotOfferMutationControls(): void
+    {
+        $income = $this->createMock(OtherIncomeService::class);
+        $income->method('findForPeriod')->willReturn([$this->income(false)]);
+        $sources = $this->createMock(IncomeSourceService::class);
+        $sources->method('findAll')->willReturn([]);
+        $response = $this->router($income, $sources)->dispatch(
+            'GET',
+            '/other-income',
+            $this->context([], ['period' => '2098-02', 'basis' => 'received_date'])
+        );
+        self::assertSame(200, $response->status());
+        self::assertStringNotContainsString('action="/other-income/31/void"', $response->body());
+        self::assertStringNotContainsString('action="/other-income/31"', $response->body());
     }
 
     public function testIncomeSourceCreationAndStatusUseTheirContracts(): void
@@ -190,7 +244,7 @@ final class OtherIncomeContractTest extends TestCase
         ];
     }
 
-    private function income(): IncomeRecord
+    private function income(bool $changeable = true): IncomeRecord
     {
         return new IncomeRecord(
             '31',
@@ -207,7 +261,8 @@ final class OtherIncomeContractTest extends TestCase
             null,
             null,
             null,
-            []
+            [],
+            changeable: $changeable
         );
     }
 

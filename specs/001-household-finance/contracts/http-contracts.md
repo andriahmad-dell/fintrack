@@ -31,6 +31,11 @@ over budget. A zero planned amount with non-zero actuals is valid.
   transaction belongs to the payment month only.
 - `POST /bills` creates a one-time Bill occurrence with name, category, and due
   date. It does not require `paid_date` or `actual_amount`.
+- `PUT /bills/{id}` corrects an unlinked unpaid occurrence using `name`,
+  `category`, `due_date`, and optional `notes`. `POST /bills/{id}/cancel`
+  retains it as cancelled. Paid or rental-linked occurrences return 409;
+  cancelled occurrences are excluded from due totals and cannot be settled.
+  These operations require migrations 006, 011, and 014.
 - `POST /bill-series` creates an active recurring series with name, category,
   cadence (`monthly`, `quarterly`, or `yearly`), and first due date. It does not
   create an occurrence.
@@ -66,7 +71,19 @@ Bill payment summaries reference, but never count, a second cash movement.
   for the selected earning period.
 - `POST /income` creates a salary summary with exact IDR amount and period
   metadata; an optional `components` list can be saved atomically with it.
-- `POST /income/{id}/components` adds salary components.
+- `POST /income/{id}/components` adds a salary component. It returns 409
+  for an approved, void, rental-linked, or ledger-linked salary and 404 for
+  a missing or another owner's salary. Manual additions are audited atomically.
+- `PUT /income/{id}` corrects a manual salary using `amount`, `earning_period`,
+  optional `received_date`, and the complete `components` list. Existing
+  components must include their IDs and cannot be omitted; new components omit
+  the ID. The supplied breakdown must reconcile. `POST /income/{id}/void`
+  retains eligible unlinked salary and its components as history. Approved,
+  rental-linked, ledger-linked, and void records return 409. Both require
+  migrations 004, 006, 011, and 013.
+- `PUT /other-income/{id}` accepts `amount`, `earning_period`, and
+  `received_date`; `POST /other-income/{id}/void` voids an eligible
+  unlinked other-income record while preserving its source and history.
 - Salary reconciliation sums supplied non-take-home component amounts as
   signed and compares the result with the salary summary amount. Any mismatch
   is flagged for review; neither value is changed. With no non-take-home
@@ -175,6 +192,17 @@ denied without changing data.
 - `GET /consumption/reports` returns supported category totals, period
   comparisons, and unit-compatible usage comparisons.
 - `POST /rentals/properties` creates a house or apartment record.
+- `POST /rentals/properties/{property_id}/archive` archives a property only
+  after active leases and unresolved obligations are cleared.
+- `PUT /rentals/{property_id}/charges/{id}` corrects an unlinked unpaid charge
+  with `due_date` and `amount_due`; `POST` to its `/cancel` suffix retains it
+  as cancelled. Equivalent `PUT` and `/cancel` routes under `costs/{id}`
+  operate only on unpaid, unallocated, unlinked costs. These operations
+  require migrations 011 and 015; historical and linked movements are untouched.
+- `PUT /rentals/{property_id}/deposits/{id}` corrects the amount and optional
+  notes of a pending deposit with no receipt, refund, or linked movement.
+  `POST` to its `/cancel` suffix retains that deposit as cancelled and blocks
+  subsequent movements. The audit requires migration 011.
 - `PATCH /rentals/properties/{property_id}` updates its name, occupancy status,
   or notes without changing its type or history.
 - `POST /rentals/tenants` creates an optional non-identifying alias.
@@ -270,10 +298,10 @@ responses never include password values or secrets.
   resolved together with the authenticated owner; a foreign owner's ID
   returns the normal not-found response. Supported metrics are income,
   actual spending, budget planned, budget actual, net cash flow, category
-  spending, bills, and snapshots. Navigation links may repeat the non-financial
+  spending, bills, snapshots, and actual contributions. Navigation links may repeat the non-financial
   period and basis selectors for a return link; the server always uses the
   owner-scoped saved report period, never those query values, for drill-down.
-- Goals, contributions, rental, and consumption report sections depend on
+- Goals, rental, and consumption report sections depend on
   their source stories and are not represented as available until those
   canonical records exist.
 - `POST /goals` creates a goal.
@@ -282,15 +310,48 @@ responses never include password values or secrets.
   transaction. The link does not create, change, or double-count a cash
   movement.
 - `POST /goals/{id}/archive` archives without deleting history.
+- Archived goals reject edits and new progress with HTTP 409; correction and
+  deletion of existing progress entries remain available.
+- Goal edits and archival, budget edits and archival, and account updates retain minimal financial audit
+  context in the same transaction. These operations require
+  `011_record_change_audit.sql`.
+- `POST /budgets/{id}/archive` archives an owned budget without removing its
+  lines, linked transactions, or actual-spending history. Archived budgets
+  reject planned-value edits and new transaction assignments.
+- `POST /budgets/{id}/lines/{lineId}/retire` retires an owned line in an
+  unarchived budget, preserving its planned value and linked actuals. Retired
+  lines cannot be edited or receive new transaction assignments.
 
 ## Zakat and Contributions
 
 - `POST /zakat/settings` saves configurable rates and assumptions.
+- `POST /zakat/source-assignments` assigns an owner-scoped income record
+  without a source ID to an active owner-scoped source for estimates only.
 - `POST /zakat/estimates` generates an estimate from selected sources.
 - `POST /contributions` records an actual contribution.
+- Contribution creation links a matching same-owner posted expense or creates
+  an expense using an explicit account or unallocated choice. Phase 13 does
+  not fabricate estimates or estimated/remaining totals.
 
 An estimate response includes inputs, period, source breakdown, assumptions,
 formula, result, prior payments, and non-authoritative labeling.
+
+Estimates use calendar months and an explicitly chosen earning-period or
+receipt-date basis. Income is grouped by source ID and rental receipts by
+property. Each selected source has a selected rate, threshold, and deduction.
+Its net is its records' total less the deduction, floored at zero; a net
+meeting its threshold is multiplied by its rate and rounded to whole rupiah.
+The source results are summed. Rental receipts are selected through their
+linked income records and are not counted twice. Unidentified records cannot
+be selected until explicitly assigned an estimate-only source; assignments
+do not alter income records. Conflicting rental links must be resolved first.
+
+Only same-owner zakat contributions dated within the estimate month and no
+later than today are applied. Infaq, sadaqah, waqf, and other giving are not
+applied. There is one current estimate per owner and month; recalculation
+preserves earlier estimates as superseded snapshots. Current paid and remaining
+amounts are recalculated from actual contributions, so corrections and
+deletions are reflected without creating any ledger movement for an estimate.
 
 ## Corrections and Deletion
 
@@ -299,3 +360,19 @@ formula, result, prior payments, and non-authoritative labeling.
 
 Both operations require ownership authorization and preserve any audit context
 needed to explain the change.
+
+Review screens display correction and status controls only when their current
+owner-scoped records have no known protected dependencies. Availability is
+informational: each write rechecks ownership and dependencies transactionally.
+
+These routes support `record_type=contribution` and
+`record_type=goal_progress_entry`; correction/deletion support for other owned
+record types remains required. Goal progress corrections change only the
+date and amount, preserve the informational transaction link, and atomically
+audit minimal financial context; deletion preserves the transaction. These
+goal-progress operations require `009_goal_progress_audit.sql`.
+Contribution-created unshared
+movements are corrected/voided atomically with the contribution; existing
+linked movements are preserved and incompatible corrections are rejected.
+The audit retains minimal financial before/after context, not recipients or
+free-text notes.

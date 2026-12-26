@@ -276,6 +276,8 @@ remaining amount, and archive behavior.
    changing the target or creating another cash movement.
 3. **Given** a goal is no longer active, **When** the user archives it, **Then**
    its history remains available and it is excluded from active goal views.
+   Archived goals cannot be edited or receive new progress; existing progress
+   corrections and deletions remain available under their existing rules.
 
 ---
 
@@ -719,6 +721,9 @@ movement remains single and is not duplicated.
 - **FR-035**: The system MUST validate user input and provide understandable
   errors without exposing private data in URLs, routine logs, or public pages.
 - **FR-036**: The system MUST allow the user to correct and delete owned records.
+  Archived budgets remain reportable but are read-only; their line items cannot
+  receive new transaction assignments. Retired budget lines preserve their
+  planned values and linked actuals and cannot receive new assignments.
 - **FR-037**: The system MUST collect only information needed for the requested
   functions.
 - **FR-038**: The system MUST NOT connect to banks, scrape bank sites, request

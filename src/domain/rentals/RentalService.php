@@ -26,15 +26,22 @@ final class RentalService
         $allowed = match ($operation) {
             'property' => ['property_type', 'name', 'occupancy_status', 'notes'],
             'update_property' => ['name', 'occupancy_status', 'notes'],
+            'archive_property' => [],
             'tenant' => ['alias'],
             'clear_alias' => [],
             'lease' => ['lease_id', 'tenant_id', 'start_date', 'end_date', 'rent_amount', 'payment_frequency', 'status', 'notes'],
             'vacancy' => ['start_date', 'end_date'],
             'charge' => ['lease_id', 'due_date', 'amount_due'],
+            'correct_charge' => ['due_date', 'amount_due'],
+            'cancel_charge' => [],
             'payment' => ['amount', 'received_date', 'account_id', 'unallocated', 'income_record_id', 'transaction_id'],
             'deposit' => ['lease_id', 'amount', 'notes'],
+            'correct_deposit' => ['amount', 'notes'],
+            'cancel_deposit' => [],
             'deposit_movement' => ['direction', 'amount', 'date', 'account_id', 'unallocated', 'transaction_id'],
             'cost' => ['category', 'amount', 'incurred_date', 'paid_date', 'transaction_id', 'bill_id', 'account_id', 'unallocated', 'allocations', 'notes'],
+            'correct_cost' => ['category', 'amount', 'incurred_date', 'notes'],
+            'cancel_cost' => [],
             default => throw new InvalidArgumentException('Unsupported rental operation.'),
         };
         foreach (array_keys($input) as $key) {
@@ -85,6 +92,7 @@ final class RentalService
                 $required('occupancy_status'),
                 $optional('notes')
             ),
+            'archive_property' => $this->repository->archiveProperty($ownerId, $propertyId ?? ''),
             'tenant' => $this->repository->createTenant($ownerId, $optional('alias')),
             'clear_alias' => $this->repository->clearTenantAlias($ownerId, $recordId ?? ''),
             'lease' => $optional('lease_id') === null
@@ -124,6 +132,20 @@ final class RentalService
                 $required('due_date'),
                 $required('amount_due')
             ),
+            'correct_charge' => $this->repository->changeCharge(
+                $ownerId,
+                $propertyId ?? '',
+                $recordId ?? '',
+                $required('due_date'),
+                $required('amount_due')
+            ),
+            'cancel_charge' => $this->repository->changeCharge(
+                $ownerId,
+                $propertyId ?? '',
+                $recordId ?? '',
+                null,
+                null
+            ),
             'payment' => $this->writePayment($ownerId, $propertyId ?? '', $recordId ?? '', $input),
             'deposit' => $this->repository->createDeposit(
                 $ownerId,
@@ -131,6 +153,20 @@ final class RentalService
                 $required('lease_id'),
                 $required('amount'),
                 $optional('notes')
+            ),
+            'correct_deposit' => $this->repository->changeDeposit(
+                $ownerId,
+                $propertyId ?? '',
+                $recordId ?? '',
+                $required('amount'),
+                $optional('notes')
+            ),
+            'cancel_deposit' => $this->repository->changeDeposit(
+                $ownerId,
+                $propertyId ?? '',
+                $recordId ?? '',
+                null,
+                null
             ),
             'deposit_movement' => $this->writeDepositMovement($ownerId, $propertyId ?? '', $recordId ?? '', $input),
             'cost' => $this->repository->createCost(
@@ -147,9 +183,18 @@ final class RentalService
                 $this->allocations($input),
                 $optional('notes')
             ),
+            'correct_cost' => $this->repository->changeCost($ownerId, $propertyId ?? '', $recordId ?? '', [
+                'category' => $required('category'), 'amount' => $required('amount'),
+                'incurred_date' => $required('incurred_date'), 'notes' => $optional('notes'),
+            ]),
+            'cancel_cost' => $this->repository->changeCost($ownerId, $propertyId ?? '', $recordId ?? '', null),
         };
 
-        return get_object_vars($entity);
+        $result = get_object_vars($entity);
+        if (in_array($operation, ['cancel_charge', 'cancel_deposit', 'cancel_cost'], true)) {
+            $result['status'] = 'cancelled';
+        }
+        return $result;
     }
 
     /** @param array<string, mixed> $input */
@@ -311,6 +356,14 @@ final class RentalService
             if (!isset($properties[(string) $row['property_id']])) {
                 continue;
             }
+            if ($row['status'] === 'cancelled') {
+                $properties[(string) $row['property_id']]['charges'][] = [
+                    'id' => (string) $row['id'], 'due_date' => (string) $row['due_date'],
+                    'amount_due' => (string) $row['amount_due'], 'paid_amount' => '0',
+                    'outstanding_amount' => '0', 'status' => 'cancelled',
+                ];
+                continue;
+            }
             $id = (string) $row['id'];
             $charges[] = new RentalCharge(
                 $id,
@@ -338,6 +391,9 @@ final class RentalService
         $costs = [];
         foreach ($rows['costs'] as $row) {
             $this->assertOwner($row, $ownerId);
+            if ($row['record_status'] === 'cancelled') {
+                continue;
+            }
             $id = (string) $row['id'];
             $costAllocations = $allocations[$id] ?? [];
             $relevant = $costAllocations === [] && isset($properties[(string) $row['property_id']]);

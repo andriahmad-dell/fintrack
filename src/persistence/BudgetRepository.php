@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FinTrack\Persistence;
 
 use FinTrack\Domain\Finance\MonthlyBudget;
+use FinTrack\Support\HttpException;
 use RuntimeException;
 
 class BudgetRepository
@@ -79,7 +80,8 @@ class BudgetRepository
     {
         return $this->database->transaction(function (Database $database) use ($ownerId, $budgetId, $lineItems): ?MonthlyBudget {
             $budgetRow = $database->fetchOne(
-                'SELECT id FROM monthly_budgets WHERE owner_id = :owner_id AND id = :budget_id',
+                'SELECT id, owner_id, `year_month`, status FROM monthly_budgets '
+                . 'WHERE owner_id = :owner_id AND id = :budget_id FOR UPDATE',
                 ['owner_id' => $ownerId, 'budget_id' => $budgetId]
             );
 
@@ -87,11 +89,15 @@ class BudgetRepository
                 return null;
             }
 
+            if ($budgetRow['status'] === 'archived') {
+                throw new HttpException(409, 'Archived budgets cannot be edited.');
+            }
+            $before = $this->hydrate($budgetRow);
             foreach ($lineItems as $lineItem) {
                 if (isset($lineItem['id'])) {
                     $existingLineItem = $database->fetchOne(
-                        'SELECT id FROM budget_line_items '
-                        . 'WHERE owner_id = :owner_id AND budget_id = :budget_id AND id = :line_item_id',
+                        'SELECT id, status FROM budget_line_items '
+                        . 'WHERE owner_id = :owner_id AND budget_id = :budget_id AND id = :line_item_id FOR UPDATE',
                         [
                             'owner_id' => $ownerId,
                             'budget_id' => $budgetId,
@@ -101,6 +107,9 @@ class BudgetRepository
 
                     if ($existingLineItem === null) {
                         throw new RuntimeException('The budget line item changed before it could be updated.');
+                    }
+                    if ($existingLineItem['status'] === 'retired') {
+                        throw new HttpException(409, 'Retired budget lines cannot be edited.');
                     }
 
                     $database->execute(
@@ -123,8 +132,112 @@ class BudgetRepository
                 $this->insertLineItem($database, $ownerId, $budgetId, $lineItem);
             }
 
-            return $this->findByOwnerAndId($ownerId, $budgetId);
+            $updated = $this->findByOwnerAndId($ownerId, $budgetId);
+            if ($updated === null) {
+                throw new RuntimeException('The updated budget could not be loaded.');
+            }
+            RecordChangeAudit::append(
+                $database,
+                $ownerId,
+                'budget',
+                $budgetId,
+                'corrected',
+                $this->financialContext($before),
+                $this->financialContext($updated)
+            );
+            return $updated;
         });
+    }
+
+    public function archive(string $ownerId, string $budgetId): ?MonthlyBudget
+    {
+        return $this->database->transaction(function (Database $database) use ($ownerId, $budgetId): ?MonthlyBudget {
+            $row = $database->fetchOne(
+                'SELECT id, owner_id, `year_month`, status FROM monthly_budgets '
+                . 'WHERE owner_id = :owner_id AND id = :budget_id FOR UPDATE',
+                ['owner_id' => $ownerId, 'budget_id' => $budgetId]
+            );
+            if ($row === null) {
+                return null;
+            }
+
+            $before = $this->hydrate($row);
+            if ($before->status === 'archived') {
+                return $before;
+            }
+            $database->execute(
+                'UPDATE monthly_budgets SET status = :status WHERE owner_id = :owner_id AND id = :budget_id',
+                ['status' => 'archived', 'owner_id' => $ownerId, 'budget_id' => $budgetId]
+            );
+            $row['status'] = 'archived';
+            $after = $this->hydrate($row);
+            RecordChangeAudit::append(
+                $database,
+                $ownerId,
+                'budget',
+                $budgetId,
+                'archived',
+                $this->financialContext($before),
+                $this->financialContext($after)
+            );
+            return $after;
+        });
+    }
+
+    public function retireLine(string $ownerId, string $budgetId, string $lineId): ?MonthlyBudget
+    {
+        return $this->database->transaction(function (Database $database) use ($ownerId, $budgetId, $lineId): ?MonthlyBudget {
+            $row = $database->fetchOne(
+                'SELECT id, owner_id, `year_month`, status FROM monthly_budgets '
+                . 'WHERE owner_id = :owner_id AND id = :budget_id FOR UPDATE',
+                ['owner_id' => $ownerId, 'budget_id' => $budgetId]
+            );
+            if ($row === null) {
+                return null;
+            }
+            if ($row['status'] === 'archived') {
+                throw new HttpException(409, 'Archived budgets cannot be edited.');
+            }
+            $line = $database->fetchOne(
+                'SELECT id, status FROM budget_line_items '
+                . 'WHERE owner_id = :owner_id AND budget_id = :budget_id AND id = :line_item_id FOR UPDATE',
+                ['owner_id' => $ownerId, 'budget_id' => $budgetId, 'line_item_id' => $lineId]
+            );
+            if ($line === null) {
+                throw new HttpException(404, 'The budget line item was not found.');
+            }
+            $before = $this->hydrate($row);
+            if ($line['status'] === 'retired') {
+                return $before;
+            }
+            $database->execute(
+                'UPDATE budget_line_items SET status = :status '
+                . 'WHERE owner_id = :owner_id AND budget_id = :budget_id AND id = :line_item_id',
+                ['status' => 'retired', 'owner_id' => $ownerId, 'budget_id' => $budgetId, 'line_item_id' => $lineId]
+            );
+            $after = $this->hydrate($row);
+            RecordChangeAudit::append(
+                $database,
+                $ownerId,
+                'budget',
+                $budgetId,
+                'retired',
+                $this->financialContext($before),
+                $this->financialContext($after)
+            );
+            return $after;
+        });
+    }
+
+    private function financialContext(MonthlyBudget $budget): array
+    {
+        return [
+            'year_month' => $budget->yearMonth,
+            'status' => $budget->status,
+            'line_items' => array_map(static fn (array $item): array => [
+                'id' => $item['id'], 'planned_amount' => $item['planned_amount'], 'status' => $item['status'],
+            ], $budget->lineItems()),
+        ];
     }
 
     /**
@@ -136,7 +249,7 @@ class BudgetRepository
         $budgetId = (string) $budgetRow['id'];
         $yearMonth = (string) $budgetRow['year_month'];
         $lineItems = $this->database->fetchAll(
-            'SELECT id, owner_id, budget_id, name, category, planned_amount, '
+            'SELECT id, owner_id, budget_id, name, category, planned_amount, status, '
             . 'seed_source_key, seed_payload_hash FROM budget_line_items '
             . 'WHERE owner_id = :owner_id AND budget_id = :budget_id ORDER BY id',
             ['owner_id' => $ownerId, 'budget_id' => $budgetId]
@@ -201,6 +314,7 @@ class BudgetRepository
      *     name: string,
      *     category: string,
      *     planned_amount: string,
+     *     status: string,
      *     seed_source_key: ?string,
      *     seed_payload_hash: ?string
      * }
@@ -214,6 +328,7 @@ class BudgetRepository
             'name' => (string) $row['name'],
             'category' => (string) $row['category'],
             'planned_amount' => (string) $row['planned_amount'],
+            'status' => (string) $row['status'],
             'seed_source_key' => $row['seed_source_key'] === null ? null : (string) $row['seed_source_key'],
             'seed_payload_hash' => $row['seed_payload_hash'] === null ? null : (string) $row['seed_payload_hash'],
         ];

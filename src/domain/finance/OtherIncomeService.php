@@ -56,6 +56,26 @@ class OtherIncomeService
         return $this->repository->create($ownerId, $values);
     }
 
+    /** @param array<string, mixed> $input */
+    public function correct(string $ownerId, string $incomeId, array $input): IncomeRecord
+    {
+        $this->assertId($ownerId, 'owner_id');
+        $this->assertId($incomeId, 'id');
+        $this->assertAllowedKeys($input, ['amount', 'earning_period', 'received_date']);
+        return $this->repository->change($ownerId, $incomeId, [
+            'amount' => $this->requiredAmount($input),
+            'earning_period' => $this->requiredPeriod($input),
+            'received_date' => $this->requiredDate($input),
+        ]);
+    }
+
+    public function void(string $ownerId, string $incomeId): IncomeRecord
+    {
+        $this->assertId($ownerId, 'owner_id');
+        $this->assertId($incomeId, 'id');
+        return $this->repository->change($ownerId, $incomeId, null);
+    }
+
     private function requiredAmount(array $input): string
     {
         $value = $input['amount'] ?? null;

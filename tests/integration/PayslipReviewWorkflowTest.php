@@ -123,6 +123,19 @@ final class PayslipReviewWorkflowTest extends PayslipMySqlTestCase
         self::assertNull($scrubbed['source_file_reference']);
         self::assertSame($approval['income']->id, (string) $scrubbed['salary_record_id']);
 
+        $beforeSalary = $salaryService->findByOwnerAndId($ownerA, $approval['income']->id)?->toArray();
+        $component = ['component_type' => 'Synthetic bonus', 'amount' => '100'];
+        self::assertSame(409, $this->deniedStatus(
+            fn () => $salaryService->addComponent($ownerA, $approval['income']->id, $component)
+        ));
+        self::assertSame(404, $this->deniedStatus(
+            fn () => $salaryService->addComponent($ownerB, $approval['income']->id, $component)
+        ));
+        self::assertSame($beforeSalary, $salaryService->findByOwnerAndId($ownerA, $approval['income']->id)?->toArray());
+        self::assertSame($scrubbed, $this->reviewPayloadRow($ownerA, $review->id));
+        $manualWithComponent = $salaryService->addComponent($ownerA, $manualSalary->id, $component);
+        self::assertCount(1, $manualWithComponent->components);
+
         $retry = $service->approve($ownerA, $review->id, true);
         self::assertFalse($retry['created']);
         self::assertSame($approval['income']->id, $retry['income']->id);

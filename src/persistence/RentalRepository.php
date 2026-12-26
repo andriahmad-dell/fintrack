@@ -110,11 +110,14 @@ class RentalRepository
         new RentalProperty($propertyId, $ownerId, 'house', $name, $occupancyStatus, $notes);
         return $this->database->transaction(function (Database $database) use ($ownerId, $propertyId, $name, $occupancyStatus, $notes): RentalProperty {
             $row = $database->fetchOne(
-                'SELECT id, property_type FROM rental_properties WHERE owner_id = :owner_id AND id = :id FOR UPDATE',
+                'SELECT id, property_type, archival_status FROM rental_properties WHERE owner_id = :owner_id AND id = :id FOR UPDATE',
                 ['owner_id' => $ownerId, 'id' => $propertyId]
             );
             if ($row === null) {
                 throw new HttpException(404, 'The rental property was not found.');
+            }
+            if ($row['archival_status'] !== 'active') {
+                throw new HttpException(409, 'An archived property cannot be changed.');
             }
             $property = new RentalProperty($propertyId, $ownerId, (string) $row['property_type'], $name, $occupancyStatus, $notes);
             $database->execute(
@@ -126,6 +129,63 @@ class RentalRepository
                 ]
             );
             return $property;
+        });
+    }
+
+    public function archiveProperty(string $ownerId, string $propertyId): RentalProperty
+    {
+        return $this->database->transaction(function (Database $database) use ($ownerId, $propertyId): RentalProperty {
+            $parameters = ['owner_id' => $ownerId, 'id' => $propertyId];
+            $row = $database->fetchOne(
+                'SELECT * FROM rental_properties WHERE owner_id = :owner_id AND id = :id FOR UPDATE',
+                $parameters
+            );
+            if ($row === null) {
+                throw new HttpException(404, 'The rental property was not found.');
+            }
+            if ($row['archival_status'] === 'active') {
+                $checks = [
+                    'SELECT id FROM rental_leases WHERE owner_id = :owner_id AND property_id = :id '
+                        . 'AND LOWER(status) = \'active\' AND (end_date IS NULL OR end_date >= CURRENT_DATE) LIMIT 1 FOR UPDATE',
+                    'SELECT id FROM rental_charges WHERE owner_id = :owner_id AND property_id = :id '
+                        .                         'AND status <> \'cancelled\' AND paid_amount < amount_due LIMIT 1 FOR UPDATE',
+                    'SELECT id FROM rental_deposits WHERE owner_id = :owner_id AND property_id = :id '
+                        . 'AND status NOT IN (\'refunded\', \'cancelled\') LIMIT 1 FOR UPDATE',
+                    'SELECT id FROM rental_costs WHERE owner_id = :owner_id AND property_id = :id '
+                        . 'AND record_status = \'active\' AND paid_date IS NULL LIMIT 1 FOR UPDATE',
+                    'SELECT allocation.id FROM rental_cost_allocations AS allocation '
+                        . 'INNER JOIN rental_costs AS cost ON cost.owner_id = allocation.owner_id AND cost.id = allocation.cost_id '
+                        . 'WHERE allocation.owner_id = :owner_id AND allocation.property_id = :id '
+                        . 'AND cost.record_status = \'active\' AND cost.paid_date IS NULL LIMIT 1 FOR UPDATE',
+                ];
+                foreach ($checks as $sql) {
+                    if ($database->fetchOne($sql, $parameters) !== null) {
+                        throw new HttpException(409, 'Clear active leases and unresolved obligations before archiving.');
+                    }
+                }
+                $database->execute(
+                    'UPDATE rental_properties SET archival_status = :status WHERE owner_id = :owner_id AND id = :id',
+                    $parameters + ['status' => 'archived']
+                );
+                RecordChangeAudit::append(
+                    $database,
+                    $ownerId,
+                    'rental_property',
+                    $propertyId,
+                    'archived',
+                    ['status' => 'active'],
+                    ['status' => 'archived']
+                );
+            }
+            return new RentalProperty(
+                $propertyId,
+                $ownerId,
+                (string) $row['property_type'],
+                (string) $row['name'],
+                (string) $row['occupancy_status'],
+                $row['notes'] === null ? null : (string) $row['notes'],
+                'archived'
+            );
         });
     }
 
@@ -260,6 +320,36 @@ class RentalRepository
 
         return $this->database->transaction(function (Database $database) use ($lease): RentalLease {
             $this->validateLeaseRelations($database, $lease, true);
+            $current = $database->fetchOne(
+                'SELECT tenant_id, start_date, end_date, rent_amount, payment_frequency, status '
+                . 'FROM rental_leases WHERE owner_id = :owner_id AND property_id = :property_id AND id = :id FOR UPDATE',
+                ['owner_id' => $lease->ownerId, 'property_id' => $lease->propertyId, 'id' => $lease->id]
+            );
+            if ($current === null) {
+                throw new HttpException(404, 'The rental lease was not found.');
+            }
+            if ((string) $current['tenant_id'] !== $lease->tenantId
+                || (string) $current['start_date'] !== $lease->startDate
+                || (string) $current['rent_amount'] !== $lease->rentAmount
+                || (string) $current['payment_frequency'] !== $lease->paymentFrequency
+                || (string) $current['status'] !== $lease->status) {
+                throw new HttpException(409, 'Recorded lease terms cannot be rewritten.');
+            }
+            $previousEnd = $current['end_date'] === null ? null : (string) $current['end_date'];
+            if ($previousEnd !== $lease->endDate) {
+                if ($lease->endDate === null || $lease->endDate <= date('Y-m-d')
+                    || ($previousEnd !== null && $previousEnd <= date('Y-m-d'))) {
+                    throw new HttpException(409, 'A lease may only be ended prospectively.');
+                }
+                if ($database->fetchOne(
+                    'SELECT id FROM rental_charges WHERE owner_id = :owner_id AND property_id = :property_id '
+                    . 'AND lease_id = :lease_id AND due_date > :end_date FOR UPDATE',
+                    ['owner_id' => $lease->ownerId, 'property_id' => $lease->propertyId,
+                        'lease_id' => $lease->id, 'end_date' => $lease->endDate]
+                ) !== null) {
+                    throw new HttpException(409, 'Existing charges extend beyond the proposed lease end.');
+                }
+            }
             $database->execute(
                 'UPDATE rental_leases SET tenant_id = :tenant_id, start_date = :start_date, end_date = :end_date, '
                 . 'rent_amount = :amount, payment_frequency = :frequency, status = :status, notes = :notes '
@@ -270,6 +360,15 @@ class RentalRepository
                     'notes' => $lease->notes, 'owner_id' => $lease->ownerId, 'property_id' => $lease->propertyId,
                     'id' => $lease->id,
                 ]
+            );
+            RecordChangeAudit::append(
+                $database,
+                $lease->ownerId,
+                'rental_lease',
+                $lease->id,
+                'corrected',
+                ['end_date' => $previousEnd, 'rent_amount' => (string) $current['rent_amount']],
+                ['end_date' => $lease->endDate, 'rent_amount' => $lease->rentAmount]
             );
             return $lease;
         });
@@ -337,6 +436,99 @@ class RentalRepository
         });
     }
 
+    public function changeCharge(string $ownerId, string $propertyId, string $chargeId, ?string $dueDate, ?string $amount): RentalCharge
+    {
+        if ($dueDate !== null && $amount !== null) {
+            RentalValidation::date($dueDate);
+            $amount = RentalValidation::positiveAmount($amount);
+        }
+        return $this->database->transaction(function (Database $database) use ($ownerId, $propertyId, $chargeId, $dueDate, $amount): RentalCharge {
+            $this->lockProperty($database, $ownerId, $propertyId);
+            $parameters = ['owner_id' => $ownerId, 'property_id' => $propertyId, 'id' => $chargeId];
+            $row = $database->fetchOne(
+                'SELECT * FROM rental_charges WHERE owner_id = :owner_id AND property_id = :property_id AND id = :id FOR UPDATE',
+                $parameters
+            );
+            if ($row === null) {
+                throw new HttpException(404, 'The rental charge was not found.');
+            }
+            if ($row['status'] === 'cancelled' || (string) $row['paid_amount'] !== '0'
+                || $row['paid_date'] !== null || $row['income_record_id'] !== null || $row['transaction_id'] !== null
+                || $database->fetchOne(
+                    'SELECT movement_id FROM rental_rent_payments WHERE owner_id = :owner_id '
+                    . 'AND property_id = :property_id AND charge_id = :id FOR UPDATE',
+                    $parameters
+                ) !== null) {
+                throw new HttpException(409, 'A paid, linked, or cancelled charge cannot be changed.');
+            }
+            $nextDate = $dueDate ?? (string) $row['due_date'];
+            $nextAmount = $amount ?? (string) $row['amount_due'];
+            $charge = new RentalCharge($chargeId, $ownerId, $propertyId, (string) $row['lease_id'], $nextDate, $nextAmount);
+            $status = $dueDate === null ? 'cancelled' : $charge->statusOn(date('Y-m-d'));
+            $database->execute(
+                'UPDATE rental_charges SET due_date = :due_date, amount_due = :amount_due, status = :status '
+                . 'WHERE owner_id = :owner_id AND property_id = :property_id AND id = :id',
+                $parameters + ['due_date' => $nextDate, 'amount_due' => $nextAmount, 'status' => $status]
+            );
+            RecordChangeAudit::append(
+                $database,
+                $ownerId,
+                'rental_charge',
+                $chargeId,
+                $dueDate === null ? 'cancelled' : 'corrected',
+                ['amount' => (string) $row['amount_due'], 'due_date' => (string) $row['due_date'], 'status' => (string) $row['status']],
+                ['amount' => $nextAmount, 'due_date' => $nextDate, 'status' => $status]
+            );
+            return $charge;
+        });
+    }
+
+    /** @param array{category: string, amount: string, incurred_date: string, notes: ?string}|null $values */
+    public function changeCost(string $ownerId, string $propertyId, string $costId, ?array $values): RentalCost
+    {
+        return $this->database->transaction(function (Database $database) use ($ownerId, $propertyId, $costId, $values): RentalCost {
+            $this->lockProperty($database, $ownerId, $propertyId);
+            $parameters = ['owner_id' => $ownerId, 'property_id' => $propertyId, 'id' => $costId];
+            $row = $database->fetchOne(
+                'SELECT * FROM rental_costs WHERE owner_id = :owner_id AND property_id = :property_id AND id = :id FOR UPDATE',
+                $parameters
+            );
+            if ($row === null) {
+                throw new HttpException(404, 'The rental cost was not found.');
+            }
+            if ($row['record_status'] !== 'active' || $row['paid_date'] !== null || $row['movement_id'] !== null
+                || $row['transaction_id'] !== null || $row['bill_id'] !== null
+                || $database->fetchOne(
+                    'SELECT id FROM rental_cost_allocations WHERE owner_id = :owner_id AND cost_id = :id FOR UPDATE',
+                    ['owner_id' => $ownerId, 'id' => $costId]
+                ) !== null) {
+                throw new HttpException(409, 'A paid, allocated, linked, or cancelled cost cannot be changed.');
+            }
+            $category = $values === null ? (string) $row['category'] : $values['category'];
+            $amount = $values === null ? (string) $row['amount'] : $values['amount'];
+            $date = $values === null ? (string) $row['incurred_date'] : $values['incurred_date'];
+            $notes = $values === null ? $row['notes'] : $values['notes'];
+            $cost = new RentalCost($costId, $ownerId, $propertyId, $category, $amount, $date, null, null, null, $notes, []);
+            $status = $values === null ? 'cancelled' : 'active';
+            $database->execute(
+                'UPDATE rental_costs SET category = :category, amount = :amount, incurred_date = :incurred_date, '
+                . 'notes = :notes, record_status = :status WHERE owner_id = :owner_id AND property_id = :property_id AND id = :id',
+                $parameters + ['category' => $cost->category, 'amount' => $cost->amount, 'incurred_date' => $cost->incurredDate,
+                    'notes' => $cost->notes, 'status' => $status]
+            );
+            RecordChangeAudit::append(
+                $database,
+                $ownerId,
+                'rental_cost',
+                $costId,
+                $values === null ? 'cancelled' : 'corrected',
+                ['amount' => (string) $row['amount'], 'incurred_date' => (string) $row['incurred_date'], 'status' => 'active'],
+                ['amount' => $cost->amount, 'incurred_date' => $cost->incurredDate, 'status' => $status]
+            );
+            return $cost;
+        });
+    }
+
     public function createDeposit(
         string $ownerId,
         string $propertyId,
@@ -367,6 +559,52 @@ class RentalRepository
                 [],
                 $deposit->notes
             );
+        });
+    }
+
+    public function changeDeposit(string $ownerId, string $propertyId, string $depositId, ?string $amount, ?string $notes): RentalDeposit
+    {
+        if ($amount !== null) {
+            $amount = RentalValidation::positiveAmount($amount);
+        }
+        return $this->database->transaction(function (Database $database) use ($ownerId, $propertyId, $depositId, $amount, $notes): RentalDeposit {
+            $this->lockProperty($database, $ownerId, $propertyId);
+            $parameters = ['owner_id' => $ownerId, 'property_id' => $propertyId, 'id' => $depositId];
+            $row = $database->fetchOne(
+                'SELECT * FROM rental_deposits WHERE owner_id = :owner_id AND property_id = :property_id AND id = :id FOR UPDATE',
+                $parameters
+            );
+            if ($row === null) {
+                throw new HttpException(404, 'The rental deposit was not found.');
+            }
+            if ($row['status'] !== 'pending' || $row['received_date'] !== null || $row['refunded_date'] !== null
+                || (string) $row['refunded_amount'] !== '0' || $row['transaction_id'] !== null
+                || $database->fetchOne(
+                    'SELECT movement_id FROM rental_deposit_movements WHERE owner_id = :owner_id '
+                    . 'AND property_id = :property_id AND deposit_id = :id FOR UPDATE',
+                    $parameters
+                ) !== null) {
+                throw new HttpException(409, 'A received, linked, or cancelled deposit cannot be changed.');
+            }
+            $nextAmount = $amount ?? (string) $row['amount'];
+            $nextNotes = $amount === null ? $row['notes'] : $notes;
+            $deposit = new RentalDeposit($depositId, $ownerId, $propertyId, (string) $row['lease_id'], $nextAmount, [], $nextNotes);
+            $status = $amount === null ? 'cancelled' : 'pending';
+            $database->execute(
+                'UPDATE rental_deposits SET amount = :amount, notes = :notes, status = :status '
+                . 'WHERE owner_id = :owner_id AND property_id = :property_id AND id = :id',
+                $parameters + ['amount' => $deposit->amount, 'notes' => $deposit->notes, 'status' => $status]
+            );
+            RecordChangeAudit::append(
+                $database,
+                $ownerId,
+                'rental_deposit',
+                $depositId,
+                $amount === null ? 'cancelled' : 'corrected',
+                ['amount' => (string) $row['amount'], 'status' => 'pending'],
+                ['amount' => $deposit->amount, 'status' => $status]
+            );
+            return $deposit;
         });
     }
 
@@ -456,6 +694,9 @@ class RentalRepository
                     );
                     if ($bill === null) {
                         throw new HttpException(404, 'The bill was not found.');
+                    }
+                    if ($bill['status'] === 'cancelled') {
+                        throw new HttpException(409, 'A cancelled bill cannot be linked to a rental cost.');
                     }
                     if ($cost->paidDate === null && $bill['status'] === 'paid') {
                         throw new HttpException(422, 'The linked bill is already paid.');
@@ -638,13 +879,17 @@ class RentalRepository
                 $linkedIncomeId,
                 $linkedTransactionId
             ): RentalPayment {
+                $this->lockProperty($database, $ownerId, $propertyId);
                 $charge = $database->fetchOne(
-                    'SELECT id, owner_id, property_id, lease_id, due_date, amount_due FROM rental_charges '
+                    'SELECT id, owner_id, property_id, lease_id, due_date, amount_due, status FROM rental_charges '
                     . 'WHERE owner_id = :owner_id AND property_id = :property_id AND id = :id FOR UPDATE',
                     ['owner_id' => $ownerId, 'property_id' => $propertyId, 'id' => $chargeId]
                 );
                 if ($charge === null) {
                     throw new HttpException(404, 'The rental charge was not found.');
+                }
+                if ($charge['status'] === 'cancelled') {
+                    throw new HttpException(409, 'A cancelled charge cannot receive payment.');
                 }
 
                 $this->lockAccount($database, $ownerId, $accountId);
@@ -686,7 +931,7 @@ class RentalRepository
 
                 if ($linkedIncomeId !== null && $linkedTransactionId !== null) {
                     $income = $database->fetchOne(
-                        'SELECT id, income_type, amount, received_date, transaction_id FROM income_records '
+                        'SELECT id, income_type, amount, received_date, transaction_id, status FROM income_records '
                         . 'WHERE owner_id = :owner_id AND id = :id FOR UPDATE',
                         ['owner_id' => $ownerId, 'id' => $linkedIncomeId]
                     );
@@ -696,7 +941,7 @@ class RentalRepository
                         ['owner_id' => $ownerId, 'id' => $linkedTransactionId]
                     );
                     if (
-                        $income === null || $transaction === null || $income['income_type'] !== 'other'
+                        $income === null || $transaction === null || $income['income_type'] !== 'other' || $income['status'] !== 'active'
                         || (string) $income['amount'] !== $amount || (string) $income['received_date'] !== $receivedDate
                         || (string) $income['transaction_id'] !== $linkedTransactionId
                         || $transaction['transaction_type'] !== 'income' || $transaction['status'] !== 'posted'
@@ -866,13 +1111,17 @@ class RentalRepository
                 $accountId,
                 $linkedTransactionId
             ): RentalDepositMovement {
+                $this->lockProperty($database, $ownerId, $propertyId);
                 $row = $database->fetchOne(
-                    'SELECT id, owner_id, property_id, lease_id, amount, notes FROM rental_deposits '
+                    'SELECT id, owner_id, property_id, lease_id, amount, notes, status FROM rental_deposits '
                     . 'WHERE owner_id = :owner_id AND property_id = :property_id AND id = :id FOR UPDATE',
                     ['owner_id' => $ownerId, 'property_id' => $propertyId, 'id' => $depositId]
                 );
                 if ($row === null) {
                     throw new HttpException(404, 'The rental deposit was not found.');
+                }
+                if ($row['status'] === 'cancelled') {
+                    throw new HttpException(409, 'A cancelled deposit cannot receive movements.');
                 }
                 $this->lockAccount($database, $ownerId, $accountId);
                 $rows = $database->fetchAll(
@@ -1043,11 +1292,14 @@ class RentalRepository
     private function lockProperty(Database $database, string $ownerId, string $propertyId): void
     {
         $property = $database->fetchOne(
-            'SELECT id FROM rental_properties WHERE owner_id = :owner_id AND id = :id FOR UPDATE',
+            'SELECT id, archival_status FROM rental_properties WHERE owner_id = :owner_id AND id = :id FOR UPDATE',
             ['owner_id' => $ownerId, 'id' => $propertyId]
         );
         if ($property === null) {
             throw new HttpException(404, 'The rental property was not found.');
+        }
+        if ($property['archival_status'] !== 'active') {
+            throw new HttpException(409, 'An archived property cannot receive new activity.');
         }
 
     }

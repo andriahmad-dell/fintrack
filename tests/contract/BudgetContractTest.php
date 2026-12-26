@@ -11,6 +11,7 @@ use FinTrack\Domain\Finance\BudgetValidationException;
 use FinTrack\Http\Middleware\SecurityMiddleware;
 use FinTrack\Http\Router;
 use FinTrack\Support\ErrorHandler;
+use FinTrack\Support\HttpException;
 use PHPUnit\Framework\TestCase;
 
 final class BudgetContractTest extends TestCase
@@ -55,6 +56,7 @@ final class BudgetContractTest extends TestCase
                             'name' => 'Groceries',
                             'category' => 'Household',
                             'planned_amount' => '1000',
+                            'status' => 'active',
                             'actual_amount' => '300',
                             'variance' => '700',
                         ],
@@ -174,6 +176,99 @@ final class BudgetContractTest extends TestCase
         self::assertStringNotContainsString('name="actual_amount"', $response->body());
     }
 
+    public function testArchivedBudgetIsReadOnlyAndStillDisplaysActuals(): void
+    {
+        $original = $this->budget();
+        $archived = new MonthlyBudget(
+            $original->id,
+            $original->ownerId,
+            $original->yearMonth,
+            'archived',
+            $original->lineItems(),
+            $original->actualValues()
+        );
+        $service = $this->createMock(BudgetService::class);
+        $service->method('findForMonth')->willReturn($archived);
+        $service->method('update')->willThrowException(new HttpException(409, 'Archived budgets cannot be edited.'));
+        $router = $this->router($service);
+        $response = $router->dispatch('GET', '/budgets?year_month=2026-05', $this->context([]));
+        self::assertSame(200, $response->status());
+        self::assertStringContainsString('Rp 300', $response->body());
+        self::assertStringNotContainsString('data-budget-form', $response->body());
+        self::assertSame(409, $router->dispatch('PUT', '/budgets/22', $this->context([
+            'line_items' => [['id' => '31', 'name' => 'Groceries', 'category' => 'Household', 'planned_amount' => '1500']],
+        ]))->status());
+    }
+
+    public function testRetireLineContractPreservesPlannedAndActualValues(): void
+    {
+        $original = $this->budget();
+        $items = $original->lineItems();
+        $items[0]['status'] = 'retired';
+        $retired = new MonthlyBudget('22', self::OWNER_ID, '2026-05', 'active', $items, $original->actualValues());
+        $service = $this->createMock(BudgetService::class);
+        $service->expects(self::once())->method('retireLine')->with(self::OWNER_ID, '22', '31')->willReturn($retired);
+        $response = $this->router($service)->dispatch('POST', '/budgets/22/lines/31/retire', $this->context([]));
+        self::assertSame(200, $response->status());
+        $line = json_decode($response->body(), true, flags: JSON_THROW_ON_ERROR)['budget']['line_items'][0];
+        self::assertSame('retired', $line['status']);
+        self::assertSame('1000', $line['planned_amount']);
+        self::assertSame('300', $line['actual_amount']);
+        self::assertSame('700', $line['variance']);
+    }
+
+    public function testRetiredLinesRemainVisibleButAreNotEditable(): void
+    {
+        $original = $this->budget();
+        $items = $original->lineItems();
+        $items[0]['status'] = 'retired';
+        $service = $this->createMock(BudgetService::class);
+        $service->method('findForMonth')->willReturn(new MonthlyBudget(
+            '22',
+            self::OWNER_ID,
+            '2026-05',
+            'active',
+            $items,
+            $original->actualValues()
+        ));
+        $response = $this->router($service)->dispatch('GET', '/budgets?year_month=2026-05', $this->context([]));
+        self::assertSame(200, $response->status());
+        self::assertStringContainsString('Status: retired', $response->body());
+        self::assertStringContainsString('Rp 300', $response->body());
+        self::assertStringNotContainsString('data-budget-retire', $response->body());
+        self::assertStringNotContainsString('data-line-item-id', $response->body());
+    }
+
+    public function testArchiveContractIsOwnerScopedAndRetainsActuals(): void
+    {
+        $original = $this->budget();
+        $archived = new MonthlyBudget(
+            $original->id,
+            $original->ownerId,
+            $original->yearMonth,
+            'archived',
+            $original->lineItems(),
+            $original->actualValues()
+        );
+        $service = $this->createMock(BudgetService::class);
+        $service->expects(self::exactly(2))->method('archive')
+            ->willReturnCallback(static function (string $owner, string $id) use ($archived): MonthlyBudget {
+                self::assertSame(self::OWNER_ID, $owner);
+                if ($id !== '22') {
+                    throw new HttpException(404, 'The budget was not found.');
+                }
+                return $archived;
+            });
+        $router = $this->router($service);
+        $response = $router->dispatch('POST', '/budgets/22/archive', $this->context([]));
+        self::assertSame(200, $response->status());
+        $payload = json_decode($response->body(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('archived', $payload['budget']['status']);
+        self::assertSame('300', $payload['budget']['line_items'][0]['actual_amount']);
+        self::assertSame(404, $router->dispatch('POST', '/budgets/999/archive', $this->context([]))->status());
+        self::assertSame(419, $router->dispatch('POST', '/budgets/22/archive', ['body' => []])->status());
+    }
+
     private function router(BudgetService $service): Router
     {
         $controller = new \FinTrack\Http\Controllers\BudgetController($service);
@@ -213,6 +308,7 @@ final class BudgetContractTest extends TestCase
                 'name' => 'Groceries',
                 'category' => 'Household',
                 'planned_amount' => $planned,
+                'status' => 'active',
                 'seed_source_key' => null,
                 'seed_payload_hash' => null,
             ]],

@@ -50,6 +50,7 @@ $goalFields = static function (?Goal $goal = null) use ($escape): void {
                         <div><dt>Progress</dt><dd>Rp <?= $escape($goal->progress()) ?></dd></div>
                         <div><dt>Remaining</dt><dd>Rp <?= $escape($goal->remaining()) ?></dd></div>
                     </dl>
+                    <?php if ($status === 'active'): ?>
                     <details>
                         <summary>Edit goal</summary>
                         <?php $begin($path, 'PATCH'); ?>
@@ -64,12 +65,27 @@ $goalFields = static function (?Goal $goal = null) use ($escape): void {
                         <div class="form-field"><label>Existing transaction ID (optional) <input name="transaction_id" inputmode="numeric" pattern="[0-9]+"></label></div>
                         <?php $finish('Add progress'); ?>
                     </details>
+                    <?php else: ?>
+                        <p>Archived goals cannot be edited or receive new progress. Existing entries can still be corrected or deleted.</p>
+                    <?php endif; ?>
                     <details>
                         <summary>Progress history</summary>
                         <?php if ($goal->entries === []): ?><p>No progress recorded yet.</p><?php endif; ?>
                         <ul>
                             <?php foreach ($goal->entries as $entry): ?>
-                                <li><?= $escape($entry->date) ?>: Rp <?= $escape($entry->amount) ?><?= $entry->transactionId === null ? '' : ' (transaction ' . $escape($entry->transactionId) . ')' ?></li>
+                                <li>
+                                    <?= $escape($entry->date) ?>: Rp <?= $escape($entry->amount) ?><?= $entry->transactionId === null ? '' : ' (transaction ' . $escape($entry->transactionId) . ')' ?>
+                                    <details>
+                                        <summary>Correct progress entry</summary>
+                                        <?php $entryPath = '/records/' . rawurlencode($entry->id) . '?record_type=goal_progress_entry'; ?>
+                                        <?php $begin($entryPath, 'PUT'); ?>
+                                        <div class="form-field"><label>Date <input type="date" name="date" required value="<?= $escape($entry->date) ?>"></label></div>
+                                        <div class="form-field"><label>Amount (IDR) <input name="amount" inputmode="numeric" pattern="[0-9]+" required value="<?= $escape($entry->amount) ?>"></label></div>
+                                        <?php $finish('Save progress correction'); ?>
+                                    </details>
+                                    <?php $begin('/records/' . rawurlencode($entry->id) . '?record_type=goal_progress_entry', 'DELETE'); ?>
+                                    <?php $finish('Delete progress entry'); ?>
+                                </li>
                             <?php endforeach; ?>
                         </ul>
                     </details>

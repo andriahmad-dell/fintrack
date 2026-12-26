@@ -11,6 +11,35 @@ use PHPUnit\Framework\TestCase;
 
 final class RentalReportTest extends TestCase
 {
+    public function testCancelledUnpaidChargeRemainsVisibleButDoesNotCountAsDue(): void
+    {
+        $rows = $this->rows();
+        $rows['charges'][1]['status'] = 'cancelled';
+        $repository = $this->createMock(RentalRepository::class);
+        $repository->method('findReportRows')->willReturn($rows);
+        $report = (new RentalService($repository))->report('42', '2026-04-01', '2026-04-30');
+        self::assertSame('cancelled', $report['properties']['8']['charges'][0]['status']);
+        self::assertSame('0', $report['properties']['8']['rent_due']);
+        self::assertSame('0', $report['properties']['8']['rent_outstanding']);
+        self::assertSame('250', $report['properties']['8']['costs']);
+    }
+
+    public function testCancelledUnpaidCostDoesNotAffectRentalCashFlow(): void
+    {
+        $rows = $this->rows();
+        $rows['costs'][0]['record_status'] = 'cancelled';
+        $rows['costs'][0]['paid_date'] = null;
+        $rows['costs'][0]['transaction_id'] = null;
+        $rows['allocations'] = [];
+        $repository = $this->createMock(RentalRepository::class);
+        $repository->method('findReportRows')->willReturn($rows);
+        $report = (new RentalService($repository))->report('42', '2026-04-01', '2026-04-30');
+        self::assertSame('0', $report['combined']['costs']);
+        self::assertSame('400', $report['combined']['rent_received']);
+        self::assertSame('400', $report['combined']['net_cash_flow']);
+        self::assertSame('600', $report['combined']['deposits_held']);
+    }
+
     public function testPeriodReportSeparatesPropertiesAndSharedCosts(): void
     {
         $repository = $this->createMock(RentalRepository::class);
@@ -75,8 +104,8 @@ final class RentalReportTest extends TestCase
             ],
             'leases' => [], 'vacancies' => [],
             'charges' => [
-                ['id' => '9', 'owner_id' => '42', 'property_id' => '7', 'lease_id' => '3', 'due_date' => '2026-03-01', 'amount_due' => '1000'],
-                ['id' => '10', 'owner_id' => '42', 'property_id' => '8', 'lease_id' => '4', 'due_date' => '2026-04-01', 'amount_due' => '700'],
+                ['id' => '9', 'owner_id' => '42', 'property_id' => '7', 'lease_id' => '3', 'due_date' => '2026-03-01', 'amount_due' => '1000', 'status' => 'unpaid'],
+                ['id' => '10', 'owner_id' => '42', 'property_id' => '8', 'lease_id' => '4', 'due_date' => '2026-04-01', 'amount_due' => '700', 'status' => 'unpaid'],
             ],
             'payments' => [
                 ['id' => '1', 'owner_id' => '42', 'property_id' => '7', 'charge_id' => '9', 'amount' => '600', 'movement_date' => '2026-03-31', 'income_record_id' => '21', 'transaction_id' => '31'],
@@ -90,7 +119,7 @@ final class RentalReportTest extends TestCase
                 ['id' => '4', 'owner_id' => '42', 'property_id' => '7', 'deposit_id' => '5', 'kind' => 'deposit_refund', 'amount' => '400', 'movement_date' => '2026-04-05', 'transaction_id' => '34'],
             ],
             'costs' => [
-                ['id' => '1', 'owner_id' => '42', 'property_id' => '7', 'category' => 'Repairs', 'amount' => '1000', 'incurred_date' => '2026-03-31', 'paid_date' => '2026-04-06', 'transaction_id' => '35', 'bill_id' => null, 'notes' => null],
+                ['id' => '1', 'owner_id' => '42', 'property_id' => '7', 'category' => 'Repairs', 'amount' => '1000', 'incurred_date' => '2026-03-31', 'paid_date' => '2026-04-06', 'transaction_id' => '35', 'bill_id' => null, 'notes' => null, 'record_status' => 'active'],
             ],
             'allocations' => [
                 ['id' => '1', 'owner_id' => '42', 'cost_id' => '1', 'property_id' => '7', 'amount' => '150'],

@@ -36,6 +36,8 @@ final class OtherIncomeController
             '/other-income',
             fn (array $parameters, array $context): Response => $this->createIncome($context)
         );
+        $router->put('/other-income/{id}', fn (array $p, array $c): Response => $this->correctIncome($p['id'], $c));
+        $router->post('/other-income/{id}/void', fn (array $p, array $c): Response => $this->voidIncome($p['id'], $c));
         $router->post(
             '/income-sources',
             fn (array $parameters, array $context): Response => $this->createSource($context)
@@ -101,6 +103,34 @@ final class OtherIncomeController
     /**
      * @param array<string, mixed> $context
      */
+    private function correctIncome(string $incomeId, array $context): Response
+    {
+        try {
+            return Response::json(['income' => $this->incomeService->correct(
+                $this->ownerId($context),
+                $incomeId,
+                $this->requestBody($context)
+            )->toArray()]);
+        } catch (OtherIncomeValidationException $exception) {
+            return $this->validationResponse($exception->field, $exception->getMessage());
+        }
+    }
+
+    /** @param array<string, mixed> $context */
+    private function voidIncome(string $incomeId, array $context): Response
+    {
+        $ownerId = $this->ownerId($context);
+        if ($this->requestBody($context) !== []) {
+            throw new HttpException(422, 'The void request must not contain fields.');
+        }
+        try {
+            return Response::json(['income' => $this->incomeService->void($ownerId, $incomeId)->toArray()]);
+        } catch (OtherIncomeValidationException $exception) {
+            return $this->validationResponse($exception->field, $exception->getMessage());
+        }
+    }
+
+    /** @param array<string, mixed> $context */
     private function createSource(array $context): Response
     {
         try {

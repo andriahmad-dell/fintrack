@@ -71,6 +71,34 @@ class BillService
         return $this->repository->createOneTime($ownerId, $bill);
     }
 
+    /** @param array<string, mixed> $input */
+    public function correctOccurrence(string $ownerId, string $billId, array $input): Bill
+    {
+        $this->assertId($ownerId, 'owner_id');
+        $this->assertId($billId, 'id');
+        $this->assertAllowedKeys($input, ['name', 'category', 'due_date', 'notes']);
+        try {
+            return $this->repository->correctOccurrence($ownerId, $billId, [
+                'name' => $this->requiredText($input, 'name', 120),
+                'category' => $this->requiredText($input, 'category', 100),
+                'due_date' => $this->requiredDate($input, 'due_date'),
+                'notes' => $this->optionalNotes($input, 'notes'),
+            ]);
+        } catch (PDOException $exception) {
+            if (self::isDuplicateOccurrence($exception)) {
+                throw new BillConflictException('due_date', 'An occurrence already exists for this due date.', $exception);
+            }
+            throw $exception;
+        }
+    }
+
+    public function cancelOccurrence(string $ownerId, string $billId): Bill
+    {
+        $this->assertId($ownerId, 'owner_id');
+        $this->assertId($billId, 'id');
+        return $this->repository->cancelOccurrence($ownerId, $billId);
+    }
+
     /**
      * @param array<string, mixed> $input
      */
@@ -313,7 +341,8 @@ class BillService
     {
         return is_array($exception->errorInfo)
             && (int) ($exception->errorInfo[1] ?? 0) === 1062
-            && str_contains($exception->getMessage(), 'uq_bills_series_due');
+            && (str_contains($exception->getMessage(), 'uq_bills_series_due')
+                || str_contains($exception->getMessage(), 'uq_bills_series_original_due'));
     }
 
     private static function compareDigits(string $left, string $right): int

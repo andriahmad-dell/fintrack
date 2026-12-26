@@ -340,6 +340,43 @@
         });
     }
 
+    document.querySelectorAll('[data-budget-archive], [data-budget-retire]').forEach((budgetArchive) => {
+        if (!(budgetArchive instanceof HTMLFormElement)) {
+            return;
+        }
+        budgetArchive.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const failureMessage = budgetArchive.hasAttribute('data-budget-retire')
+                ? 'The budget line could not be retired.' : 'The budget could not be archived.';
+            const error = budgetArchive.querySelector('[data-budget-archive-error]');
+            const button = budgetArchive.querySelector('button[type="submit"]');
+            if (!(error instanceof HTMLElement) || !(button instanceof HTMLButtonElement)) {
+                throw new Error('The budget archive controls are incomplete.');
+            }
+            error.hidden = true;
+            button.disabled = true;
+            try {
+                const response = await fetch(budgetArchive.action, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-CSRF-Token': budgetArchive.elements.namedItem('_csrf')?.value ?? '',
+                    },
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    throw new Error(result.error?.message ?? failureMessage);
+                }
+                window.location.reload();
+            } catch (failure) {
+                error.textContent = failure instanceof Error ? failure.message : failureMessage;
+                error.hidden = false;
+                button.disabled = false;
+            }
+        });
+    });
+
     document.querySelectorAll('[data-bill-json-form]').forEach((form) => {
         if (!(form instanceof HTMLFormElement)) {
             return;
@@ -393,6 +430,9 @@
 
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
+            if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+                return;
+            }
             clearErrors();
             status.textContent = 'Saving bill...';
             const submitButton = form.querySelector('button[type="submit"]');
@@ -498,6 +538,9 @@
 
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
+            if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+                return;
+            }
             clearErrors();
             status.textContent = 'Saving salary record...';
             const submitButton = form.querySelector('button[type="submit"]');
@@ -505,6 +548,14 @@
             const csrfToken = payload._csrf;
             delete payload._csrf;
             delete payload.csrf_token;
+            if (form.hasAttribute('data-salary-correction')) {
+                payload.components = Array.from(form.querySelectorAll('[data-salary-component]')).map((component) => ({
+                    id: component.querySelector('[data-component-id]').value,
+                    component_type: component.querySelector('[data-component-type]').value,
+                    amount: component.querySelector('[data-component-amount]').value,
+                    notes: component.querySelector('[data-component-notes]').value,
+                }));
+            }
 
             if (submitButton instanceof HTMLButtonElement) {
                 submitButton.disabled = true;
@@ -512,7 +563,7 @@
 
             try {
                 const response = await fetch(form.action, {
-                    method: 'POST',
+                    method: form.dataset.httpMethod ?? 'POST',
                     credentials: 'same-origin',
                     headers: {
                         Accept: 'application/json',
@@ -606,6 +657,9 @@
 
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
+            if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+                return;
+            }
             clearErrors();
             status.textContent = 'Saving...';
             const submitButton = form.querySelector('button[type="submit"]');
@@ -1116,6 +1170,9 @@
         }
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
+            if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+                return;
+            }
             rentalForms.forEach((rentalForm) => {
                 const status = rentalForm.querySelector('.status-message');
                 if (status instanceof HTMLElement) {
@@ -1202,9 +1259,10 @@
     const goalSuccess = document.querySelector('[data-goal-success]');
     if (goalSuccess instanceof HTMLElement) {
         try {
-            if (window.sessionStorage.getItem('fintrack-goal-saved') === '1') {
+            const goalMessage = window.sessionStorage.getItem('fintrack-goal-saved');
+            if (goalMessage !== null) {
                 window.sessionStorage.removeItem('fintrack-goal-saved');
-                goalSuccess.textContent = 'Goal saved.';
+                goalSuccess.textContent = goalMessage === '1' ? 'Goal saved.' : goalMessage;
                 goalSuccess.focus();
             }
         } catch (exception) {
@@ -1222,6 +1280,9 @@
                 goalSuccess.textContent = '';
             }
             if (!form.reportValidity()) {
+                return;
+            }
+            if (form.dataset.httpMethod === 'DELETE' && !window.confirm('Delete this progress entry? The linked transaction will not change.')) {
                 return;
             }
             const error = form.querySelector('[data-goal-error]');
@@ -1252,11 +1313,15 @@
                 if (!response.ok) {
                     throw new Error(payload.error?.message ?? 'The goal could not be saved.');
                 }
+                let message = payload.effect ?? 'Goal saved.';
+                if (typeof payload.progress_change === 'string') {
+                    message += ` Progress change: Rp ${payload.progress_change}.`;
+                }
                 try {
-                    window.sessionStorage.setItem('fintrack-goal-saved', '1');
+                    window.sessionStorage.setItem('fintrack-goal-saved', message);
                 } catch (exception) {
                     if (goalSuccess instanceof HTMLElement) {
-                        goalSuccess.textContent = 'Goal saved. Reload the page to see the update.';
+                        goalSuccess.textContent = `${message} Reload the page to see the update.`;
                         goalSuccess.focus();
                     }
                     console.error('Goal save confirmation could not be preserved.', exception);
@@ -1266,6 +1331,231 @@
             } catch (exception) {
                 if (error instanceof HTMLElement) {
                     error.textContent = exception instanceof Error ? exception.message : 'The goal could not be saved.';
+                    error.hidden = false;
+                    error.focus();
+                }
+            } finally {
+                if (submit instanceof HTMLButtonElement) {
+                    submit.disabled = false;
+                }
+            }
+        });
+    });
+    const contributionSuccess = document.querySelector('[data-contribution-success]');
+    if (contributionSuccess instanceof HTMLElement) {
+        try {
+            const message = window.sessionStorage.getItem('fintrack-contribution-saved');
+            if (message !== null) {
+                window.sessionStorage.removeItem('fintrack-contribution-saved');
+                contributionSuccess.textContent = message;
+                contributionSuccess.focus();
+            }
+        } catch (exception) {
+            console.error('Contribution save confirmation is unavailable.', exception);
+        }
+    }
+
+    document.querySelectorAll('[data-contribution-form]').forEach((form) => {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (contributionSuccess instanceof HTMLElement) {
+                contributionSuccess.textContent = '';
+            }
+            if (!form.reportValidity()) {
+                return;
+            }
+            const method = form.dataset.httpMethod ?? 'POST';
+            if (method === 'DELETE' && !window.confirm('Delete this contribution? Its financial effect will be shown.')) {
+                return;
+            }
+            const error = form.querySelector('[data-contribution-error]');
+            const submit = form.querySelector('button[type="submit"]');
+            const values = new FormData(form);
+            const token = values.get('_csrf');
+            const body = {};
+            for (const [key, value] of values.entries()) {
+                if (typeof value !== 'string' || key === '_csrf' || value === '') {
+                    continue;
+                }
+                if (key === 'movement_choice') {
+                    if (value === 'unallocated') {
+                        body.unallocated = true;
+                    } else if (value.startsWith('account:')) {
+                        body.account_id = value.slice('account:'.length);
+                    }
+                } else {
+                    body[key] = value;
+                }
+            }
+            if (error instanceof HTMLElement) {
+                error.textContent = '';
+                error.hidden = true;
+            }
+            form.querySelectorAll('[data-contribution-invalid]').forEach((input) => {
+                input.removeAttribute('aria-invalid');
+                input.removeAttribute('aria-describedby');
+                input.removeAttribute('data-contribution-invalid');
+            });
+            if (submit instanceof HTMLButtonElement) {
+                submit.disabled = true;
+            }
+            try {
+                const response = await fetch(form.action, {
+                    method,
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+                    body: JSON.stringify(body),
+                });
+                const payload = await response.json();
+                if (!response.ok) {
+                    const field = payload.error?.field;
+                    const fieldName = field === 'account_id' || field === 'unallocated' ? 'movement_choice' : field;
+                    const input = typeof fieldName === 'string' ? form.elements.namedItem(fieldName) : null;
+                    if (input instanceof HTMLElement && error instanceof HTMLElement) {
+                        input.setAttribute('aria-invalid', 'true');
+                        input.setAttribute('aria-describedby', error.id);
+                        input.setAttribute('data-contribution-invalid', '');
+                    }
+                    throw new Error(payload.error?.message ?? 'The contribution could not be saved.');
+                }
+                let message = payload.effect ?? 'Contribution recorded.';
+                if (payload.before_financial) {
+                    const before = payload.before_financial;
+                    message += ` Before: ${before.category}, Rp ${before.amount}, ${before.date}.`;
+                }
+                if (payload.after_financial) {
+                    const after = payload.after_financial;
+                    message += ` After: ${after.category}, Rp ${after.amount}, ${after.date}.`;
+                }
+                if (payload.before_financial && payload.after_financial
+                    && payload.before_financial.account_id !== payload.after_financial.account_id) {
+                    const accountLabel = (id) => id === null ? 'unallocated' : `account #${id}`;
+                    message += ` Account changed from ${accountLabel(payload.before_financial.account_id)} to ${accountLabel(payload.after_financial.account_id)}.`;
+                }
+                if (typeof payload.expense_change === 'string') {
+                    message += ` Expense change: Rp ${payload.expense_change}.`;
+                }
+                try {
+                    window.sessionStorage.setItem('fintrack-contribution-saved', message);
+                } catch (exception) {
+                    if (contributionSuccess instanceof HTMLElement) {
+                        contributionSuccess.textContent = `${message} Reload to see the update.`;
+                        contributionSuccess.focus();
+                    }
+                    console.error('Contribution save confirmation could not be preserved.', exception);
+                    return;
+                }
+                window.location.reload();
+            } catch (exception) {
+                if (error instanceof HTMLElement) {
+                    error.textContent = exception instanceof Error ? exception.message : 'The contribution could not be saved.';
+                    error.hidden = false;
+                    error.focus();
+                }
+            } finally {
+                if (submit instanceof HTMLButtonElement) {
+                    submit.disabled = false;
+                }
+            }
+        });
+    });
+    const zakatSuccess = document.querySelector('[data-zakat-success]');
+    if (zakatSuccess instanceof HTMLElement) {
+        try {
+            const message = window.sessionStorage.getItem('fintrack-zakat-saved');
+            if (message !== null) {
+                window.sessionStorage.removeItem('fintrack-zakat-saved');
+                zakatSuccess.textContent = message;
+                zakatSuccess.focus();
+            }
+        } catch (exception) {
+            console.error('Estimate save confirmation is unavailable.', exception);
+        }
+    }
+
+    document.querySelectorAll('[data-zakat-form]').forEach((form) => {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+        form.querySelectorAll('[data-zakat-source]').forEach((source) => {
+            const selected = source.querySelector('[data-zakat-selected]');
+            if (!(selected instanceof HTMLInputElement)) {
+                return;
+            }
+            const updateFields = () => {
+                source.querySelectorAll('[data-zakat-rate], [data-zakat-threshold], [data-zakat-deduction]')
+                    .forEach((input) => {
+                        if (input instanceof HTMLInputElement) {
+                            input.disabled = !selected.checked;
+                            input.required = selected.checked;
+                        }
+                    });
+            };
+            selected.addEventListener('change', updateFields);
+            updateFields();
+        });
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (!form.reportValidity()) {
+                return;
+            }
+            const values = new FormData(form);
+            const token = values.get('_csrf');
+            const error = form.querySelector('[data-zakat-error]');
+            const submit = form.querySelector('button[type="submit"]');
+            const body = {};
+            for (const [key, value] of values.entries()) {
+                if (key !== '_csrf' && typeof value === 'string') {
+                    body[key] = value;
+                }
+            }
+            if (form.dataset.zakatForm === 'estimate') {
+                body.sources = Array.from(form.querySelectorAll('[data-zakat-source]'))
+                    .filter((source) => source.querySelector('[data-zakat-selected]')?.checked)
+                    .map((source) => ({
+                        id: source.querySelector('[data-zakat-id]').value,
+                        rate: source.querySelector('[data-zakat-rate]').value,
+                        threshold: source.querySelector('[data-zakat-threshold]').value,
+                        deduction: source.querySelector('[data-zakat-deduction]').value,
+                    }));
+            }
+            if (error instanceof HTMLElement) {
+                error.hidden = true;
+                error.textContent = '';
+            }
+            if (submit instanceof HTMLButtonElement) {
+                submit.disabled = true;
+            }
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+                    body: JSON.stringify(body),
+                });
+                const payload = await response.json();
+                if (!response.ok) {
+                    throw new Error(payload.error?.message ?? 'The estimate could not be saved.');
+                }
+                try {
+                    const message = form.dataset.zakatForm === 'settings' ? 'Default assumptions saved.'
+                        : (form.dataset.zakatForm === 'assignment' ? 'Estimate source assigned.' : 'Estimate generated.');
+                    window.sessionStorage.setItem('fintrack-zakat-saved', message);
+                } catch (exception) {
+                    if (zakatSuccess instanceof HTMLElement) {
+                        zakatSuccess.textContent = 'Saved. Reload to review the update.';
+                        zakatSuccess.focus();
+                    }
+                    console.error('Estimate save confirmation could not be preserved.', exception);
+                    return;
+                }
+                window.location.reload();
+            } catch (exception) {
+                if (error instanceof HTMLElement) {
+                    error.textContent = exception instanceof Error ? exception.message : 'The estimate could not be saved.';
                     error.hidden = false;
                     error.focus();
                 }

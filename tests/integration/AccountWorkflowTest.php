@@ -37,6 +37,14 @@ final class AccountWorkflowTest extends TestCase
     protected function tearDown(): void
     {
         if ($this->database !== null) {
+            foreach ($this->createdOwners as [$ownerId]) {
+                if ($ownerId !== '') {
+                    $this->database->execute(
+                        'DELETE FROM record_change_audit WHERE owner_id = :owner_id AND record_type = :record_type',
+                        ['owner_id' => $ownerId, 'record_type' => 'account']
+                    );
+                }
+            }
             foreach ($this->createdSnapshots as [$ownerId, $id]) {
                 $this->database->execute(
                     'DELETE FROM balance_snapshots WHERE owner_id = :owner_id AND id = :id',
@@ -436,6 +444,7 @@ final class AccountWorkflowTest extends TestCase
             'income_records',
             'income_sources',
             'monthly_budgets',
+            'record_change_audit',
             'salary_components',
             'transactions',
             'users',
@@ -455,11 +464,11 @@ final class AccountWorkflowTest extends TestCase
             || (int) $pdo->query(
                 'SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS '
                 . 'WHERE CONSTRAINT_SCHEMA = DATABASE()'
-            )->fetchColumn() !== 21
+            )->fetchColumn() !== 22
             || (int) $pdo->query(
                 'SELECT COUNT(DISTINCT CONCAT(TABLE_NAME, \':\', INDEX_NAME)) '
                 . 'FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE()'
-            )->fetchColumn() !== 47
+            )->fetchColumn() !== 49
         ) {
             self::fail('The account integration schema does not match the verified migrations.');
         }

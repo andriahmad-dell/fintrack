@@ -39,7 +39,8 @@ final readonly class Bill
         ?string $paymentMethod,
         ?string $transactionId,
         ?string $notes,
-        ?string $settlementNotes = null
+        ?string $settlementNotes = null,
+        public bool $changeable = false
     ) {
         self::assertId($id, 'Bill.id');
         self::assertId($ownerId, 'Bill.owner_id');
@@ -56,7 +57,7 @@ final readonly class Bill
             throw new InvalidArgumentException('Bill.series_id and Bill.recurrence are inconsistent.');
         }
 
-        if (!in_array($status, ['scheduled', 'unpaid', 'paid'], true)) {
+        if (!in_array($status, ['scheduled', 'unpaid', 'paid', 'cancelled'], true)) {
             throw new InvalidArgumentException('Bill.status is invalid.');
         }
 
@@ -118,8 +119,8 @@ final readonly class Bill
     {
         self::assertDate($reviewDate, 'review_date');
 
-        if ($this->status === 'paid') {
-            return 'paid';
+        if (in_array($this->status, ['paid', 'cancelled'], true)) {
+            return $this->status;
         }
 
         if ($this->dueDate < $reviewDate) {
@@ -139,8 +140,8 @@ final readonly class Bill
         string $transactionId,
         ?string $settlementNotes
     ): self {
-        if ($this->status === 'paid') {
-            throw new InvalidArgumentException('A paid Bill cannot be settled again.');
+        if (in_array($this->status, ['paid', 'cancelled'], true)) {
+            throw new InvalidArgumentException('A paid or cancelled Bill cannot be settled.');
         }
 
         return new self(

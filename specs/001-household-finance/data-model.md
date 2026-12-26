@@ -399,6 +399,9 @@ require an explicit scope decision.
 - Deposit receipts and refunds change account balances and general net cash
   flow, but are classified separately from income and expenses and excluded
   from rental net cash flow.
+- A pending deposit without receipt, refund, or linked movement may be
+  corrected or cancelled; cancellation preserves the record and prevents
+  subsequent movements.
 
 ### RentalCost
 
@@ -426,6 +429,22 @@ require an explicit scope decision.
 - Assumptions include rate, eligible source, timing, threshold, deductions,
   and custom percentage. Salary defaults to 2.5%; rental defaults to 5%.
 - Validation: no estimate without a selected source and rate.
+- Estimation uses a calendar month and the selected earning-period or
+  receipt-date basis. Group non-rental income records by their saved or
+  explicitly assigned source ID, and rental income by property. Count each
+  linked rental income record once, not again as a rental movement.
+- Records without an identifiable source are excluded until explicitly
+  assigned for estimation. Estimate-only assignments do not change income
+  records or their audit history. Conflicting rental property links cannot be
+  estimated until resolved.
+- Per selected source, sum its records, subtract its configured deduction
+  with a zero floor; when the net meets its configured threshold, apply its
+  selected rate and round to whole rupiah. Sum the individually rounded
+  results.
+- Apply same-owner zakat contributions dated in the month through today, not
+  other giving. One estimate per owner and month is current; prior estimates
+  remain as superseded snapshots. Current paid and remaining values are
+  recalculated from actual contributions.
 
 ### Contribution
 
@@ -434,14 +453,27 @@ require an explicit scope decision.
 - Categories include zakat, infaq, sadaqah, waqf, and other giving.
 - Validation: actual contributions are separate from estimates and link to
   their underlying transaction when represented in the account ledger.
+- Phase 13 accepts either a matching existing same-owner posted expense or a
+  newly created expense with an explicit account or unallocated choice. A
+  contribution-created movement is distinguished from a pre-existing link.
+  Correcting/deleting a contribution can update/void its own unshared
+  movement; a pre-existing movement remains unchanged and incompatible
+  financial corrections are rejected.
+- Contribution corrections and deletions retain minimal owner-scoped financial
+  before/after audit context, excluding recipients and free-text notes.
+  General correction/deletion for other record types remains required and is
+  not completed by the contribution-specific implementation.
+- Until Phase 14 supplies estimate records and matching rules, the application
+  displays actual giving separately and marks estimate/remaining unavailable.
 
 ### Goal
 
 - `id`, `owner_id`, `name`, `target_amount`, `target_date`, `status`
 - `progress_entries`: dated `GoalProgressEntry` records.
 - State transitions: active -> archived; archive preserves history.
-- Progress may exceed the target; remaining is then zero. Archived goals may
-  still be edited and receive progress entries without becoming active again.
+- Progress may exceed the target; remaining is then zero. Archived goals cannot
+  be edited or receive new progress. Existing progress entries may still be
+  corrected or deleted under their separate rules.
 
 ### GoalProgressEntry
 
@@ -451,6 +483,52 @@ require an explicit scope decision.
   The optional transaction reference is informational and does not create,
   alter, or count a cash movement a second time.
   A transaction may be referenced by multiple entries or goals.
+- Owner-scoped corrections to an entry change its date and amount without
+  changing the transaction reference. Deletion removes the entry, not its
+  transaction. Both retain minimal financial audit context atomically.
+
+### Correction and deletion decisions
+
+- Manual salary corrections update the income and affected components together
+  and require a reconciled breakdown. Approved payslip data and its review link
+  remain unchanged; amount, date, component changes and voiding are blocked
+  until a re-review or supersession workflow exists. Rental-linked income
+  cannot be voided or changed in ways that affect its reconciliation. Linked
+  ledger movements are preserved; conflicting edits and voiding are blocked.
+  Eligible income without those dependencies may be voided with its components
+  retained as history and excluded from active income totals. Income currently
+  uses the unapplied `013_income_void_status.sql` state.
+- Unpaid bills may be corrected or cancelled only when unlinked, with history
+  retained; a rental-cost link blocks cancellation. Settlement deletion is
+  blocked. Changing settled payment facts requires an existing workflow that
+  proves expense origin, checks all dependents, and updates them atomically;
+  otherwise it is blocked. Bills are not hard-deleted.
+  Cancellation uses the unapplied `014_bill_cancellation_status.sql`;
+  settled-bill reconciliation remains unimplemented.
+- Rental property archival requires no active leases, outstanding charges,
+  unsettled deposits or unresolved allocations. Leases end without erasing
+  prior obligations or receipts. Unpaid, unallocated, unlinked rental charges
+  and costs may be cancelled; posted or allocated movements and received
+  deposits require specific reconciliation or reversal and are not deleted.
+  Existing tenant, lease and financial-history retention rules still apply.
+  Rental movement origin is not currently recorded.
+  `015_rental_property_archive.sql` drafts the property archive and rental-cost
+  cancellation states. Unpaid charge cancellation uses the existing charge
+  status. These changes and their database behavior require verification.
+- Budgets may be archived and line items retired without deleting linked actual
+  transactions or their associations. Archived budgets are read-only and
+  cannot receive new transaction assignments. Retired lines remain in
+  planned/actual/variance totals and cannot receive new assignments.
+  `BudgetLineItem.status` is `active` or `retired`, defaulting to `active`;
+  this state requires the unapplied `012_budget_line_retirement.sql`.
+- Goal archival preserves all entries and transaction references. Archived
+  goals cannot be edited or receive new progress, but existing entry
+  corrections and deletions remain separately available.
+- Account archival preserves transactions, snapshots and the opening anchor,
+  including seeded cutover semantics and historical balance calculations.
+  Archived accounts cannot be selected for new movements or snapshots. Any
+  represented pending dependency must be reassigned before archival; the
+  current unpaid-bill schema cannot store a payment-account assignment.
 
 ### ReportPeriod
 

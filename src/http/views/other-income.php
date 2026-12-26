@@ -210,7 +210,7 @@ $sourceAction = '/income-sources' . $returnQuery;
                                 <h3><?= $escape($income->sourceName ?? 'Other income') ?></h3>
                                 <p><?= $escape($formatIdr($income->amount)) ?></p>
                             </div>
-                            <span><?= $escape($income->earningPeriod) ?> earning period</span>
+                            <span><?= $escape($income->earningPeriod) ?> earning period &middot; <?= $escape($income->status) ?></span>
                         </header>
                         <dl class="summary-list">
                             <div><dt>Received date</dt><dd><?= $escape($income->receivedDate ?? 'Not recorded') ?></dd></div>
@@ -223,6 +223,27 @@ $sourceAction = '/income-sources' . $returnQuery;
                         </dl>
                         <?php if ($income->notes !== null && $income->notes !== ''): ?>
                             <p class="field-help"><?= $escape($income->notes) ?></p>
+                        <?php endif; ?>
+                        <?php if ($income->changeable): ?>
+                        <details>
+                            <summary>Correct income</summary>
+                            <form class="entry-form" action="/other-income/<?= $escape(rawurlencode($income->id)) ?>" method="post" data-other-income-json-form data-http-method="PUT" novalidate>
+                                <input type="hidden" name="_csrf" value="<?= $escape($csrfToken) ?>">
+                                <p class="field-error" data-other-income-global-error role="alert" tabindex="-1" hidden></p>
+                                <p class="field-help">Income totals will update; the ledger will not change. Linked income cannot be changed without reconciliation.</p>
+                                <div class="form-field"><label>Amount (IDR) <input name="amount" value="<?= $escape($income->amount) ?>" inputmode="numeric" required></label></div>
+                                <div class="form-field"><label>Earning period <input type="month" name="earning_period" value="<?= $escape($income->earningPeriod) ?>" required></label></div>
+                                <div class="form-field"><label>Received date <input type="date" name="received_date" value="<?= $escape($income->receivedDate ?? '') ?>" required></label></div>
+                                <button class="button button-secondary" type="submit">Save correction</button>
+                                <p class="status-message" role="status" aria-live="polite"></p>
+                            </form>
+                        </details>
+                        <form class="entry-form" action="/other-income/<?= $escape(rawurlencode($income->id)) ?>/void" method="post" data-other-income-json-form data-confirm="Void this income? Its history will be retained." novalidate>
+                            <input type="hidden" name="_csrf" value="<?= $escape($csrfToken) ?>">
+                            <p class="field-error" data-other-income-global-error role="alert" tabindex="-1" hidden></p>
+                            <button class="button button-secondary" type="submit">Void income</button>
+                            <p class="status-message" role="status" aria-live="polite"></p>
+                        </form>
                         <?php endif; ?>
                     </article>
                 <?php endforeach; ?>

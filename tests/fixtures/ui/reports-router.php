@@ -69,6 +69,7 @@ if ($path === '/reports') {
                         'count' => 2,
                         'basis' => 'transaction_date',
                     ],
+                    'contributions' => ['amount' => '0', 'count' => 0, 'basis' => 'contribution_date', 'categories' => []],
                 ],
                 'snapshots' => [
                     'basis' => 'snapshot_date',
@@ -103,6 +104,7 @@ if ($path === '/reports') {
     $selection = ReportPeriod::parse($periodInput, $incomeBasis, $billBasis);
     $basis = match ($metric) {
         'income' => $incomeBasis,
+        'contributions' => 'contribution_date',
         'budget_planned', 'budget_actual' => 'budget_month',
         'bills' => $billBasis,
         'snapshots' => 'snapshot_date',

@@ -11,7 +11,7 @@ final class GoalMySqlTarget
 {
     private const TABLES = [
         'accounts', 'balance_snapshots', 'budget_line_items', 'goal_progress_entries', 'goals',
-        'income_records', 'income_sources', 'monthly_budgets', 'salary_components', 'transactions', 'users',
+        'income_records', 'income_sources', 'monthly_budgets', 'record_change_audit', 'salary_components', 'transactions', 'users',
     ];
 
     public static function connect(): PDO

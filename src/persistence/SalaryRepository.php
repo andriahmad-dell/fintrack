@@ -21,9 +21,9 @@ final class SalaryRepository
     public function findForPeriod(string $ownerId, string $earningPeriod): array
     {
         $rows = $this->database->fetchAll(
-            'SELECT * FROM income_records '
-            . 'WHERE owner_id = :owner_id AND income_type = :income_type AND earning_period = :earning_period '
-            . 'ORDER BY received_date, id',
+            'SELECT income.*, ' . IncomeMutationGuard::reviewAvailabilitySql() . ' AS changeable FROM income_records AS income '
+            . 'WHERE income.owner_id = :owner_id AND income.income_type = :income_type AND income.earning_period = :earning_period '
+            . 'ORDER BY income.received_date, income.id',
             ['owner_id' => $ownerId, 'income_type' => 'salary', 'earning_period' => $earningPeriod]
         );
 
@@ -128,13 +128,41 @@ final class SalaryRepository
         return $this->database->transaction(
             function (Database $database) use ($ownerId, $incomeId, $component): IncomeRecord {
                 $income = $database->fetchOne(
-                    'SELECT id, income_type FROM income_records '
+                    'SELECT id, income_type, status, transaction_id FROM income_records '
                     . 'WHERE owner_id = :owner_id AND id = :income_id FOR UPDATE',
                     ['owner_id' => $ownerId, 'income_id' => $incomeId]
                 );
 
                 if ($income === null || $income['income_type'] !== 'salary') {
                     throw new HttpException(404, 'The salary record was not found.');
+                }
+                if ($income['status'] !== 'active') {
+                    throw new HttpException(409, 'A void salary cannot be changed.');
+                }
+
+                $approvedReview = $database->fetchOne(
+                    'SELECT id FROM payslip_reviews WHERE owner_id = :owner_id '
+                    . 'AND salary_record_id = :income_id AND approval_status = :approval_status FOR UPDATE',
+                    ['owner_id' => $ownerId, 'income_id' => $incomeId, 'approval_status' => 'approved']
+                );
+                if ($approvedReview !== null) {
+                    throw new HttpException(409, 'Components of an approved payslip salary cannot be changed.');
+                }
+                if ($income['transaction_id'] !== null
+                    || $database->fetchOne(
+                        'SELECT id FROM rental_charges WHERE owner_id = :owner_id AND income_record_id = :income_id FOR UPDATE',
+                        ['owner_id' => $ownerId, 'income_id' => $incomeId]
+                    ) !== null
+                    || $database->fetchOne(
+                        'SELECT id FROM rental_movements WHERE owner_id = :owner_id AND income_record_id = :income_id FOR UPDATE',
+                        ['owner_id' => $ownerId, 'income_id' => $incomeId]
+                    ) !== null) {
+                    throw new HttpException(409, 'Components of linked income cannot be changed without reconciliation.');
+                }
+
+                $before = $this->findByOwnerAndId($ownerId, $incomeId);
+                if ($before === null) {
+                    throw new RuntimeException('The salary record could not be loaded.');
                 }
 
                 $this->insertComponent($database, $ownerId, $incomeId, $component);
@@ -144,9 +172,93 @@ final class SalaryRepository
                     throw new RuntimeException('The updated salary record could not be loaded.');
                 }
 
+                RecordChangeAudit::append(
+                    $database,
+                    $ownerId,
+                    'income',
+                    $incomeId,
+                    'corrected',
+                    ['amount' => $before->amount, 'component_amounts' => array_map(
+                        static fn (SalaryComponent $item): string => $item->amount,
+                        $before->components
+                    )],
+                    ['amount' => $updated->amount, 'component_amounts' => array_map(
+                        static fn (SalaryComponent $item): string => $item->amount,
+                        $updated->components
+                    )]
+                );
                 return $updated;
             }
         );
+    }
+
+    /**
+     * @param array{amount: string, earning_period: string, received_date: ?string} $values
+     * @param list<array{id: ?string, component_type: string, amount: string, notes: ?string}> $components
+     */
+    public function correct(string $ownerId, string $incomeId, array $values, array $components): IncomeRecord
+    {
+        return $this->mutate($ownerId, $incomeId, $values, $components);
+    }
+
+    public function void(string $ownerId, string $incomeId): IncomeRecord
+    {
+        return $this->mutate($ownerId, $incomeId, null, []);
+    }
+
+    /** @param array{amount: string, earning_period: string, received_date: ?string}|null $values
+     * @param list<array{id: ?string, component_type: string, amount: string, notes: ?string}> $components
+     */
+    private function mutate(string $ownerId, string $incomeId, ?array $values, array $components): IncomeRecord
+    {
+        return $this->database->transaction(function (Database $database) use ($ownerId, $incomeId, $values, $components): IncomeRecord {
+            $parameters = ['owner_id' => $ownerId, 'income_id' => $incomeId];
+            $row = IncomeMutationGuard::lock($database, $ownerId, $incomeId, 'salary');
+            $existing = $database->fetchAll(
+                'SELECT id, amount FROM salary_components WHERE owner_id = :owner_id AND income_record_id = :income_id FOR UPDATE',
+                $parameters
+            );
+            $before = ['amount' => (string) $row['amount'], 'earning_period' => (string) $row['earning_period'],
+                'received_date' => $row['received_date'], 'status' => 'active',
+                'component_amounts' => array_map(static fn (array $item): string => (string) $item['amount'], $existing)];
+            if ($values === null) {
+                $database->execute(
+                    'UPDATE income_records SET status = :status WHERE owner_id = :owner_id AND id = :income_id',
+                    $parameters + ['status' => 'void']
+                );
+                $after = $before;
+                $after['status'] = 'void';
+            } else {
+                $existingIds = array_map(static fn (array $item): string => (string) $item['id'], $existing);
+                $submittedIds = array_values(array_filter(array_column($components, 'id'), static fn (?string $id): bool => $id !== null));
+                sort($existingIds);
+                sort($submittedIds);
+                if ($existingIds !== $submittedIds) {
+                    throw new HttpException(409, 'Existing components must be preserved in the correction.');
+                }
+                $database->execute(
+                    'UPDATE income_records SET amount = :amount, earning_period = :earning_period, '
+                    . 'received_date = :received_date WHERE owner_id = :owner_id AND id = :income_id',
+                    $parameters + $values
+                );
+                foreach ($components as $component) {
+                    if ($component['id'] === null) {
+                        $this->insertComponent($database, $ownerId, $incomeId, $component);
+                        continue;
+                    }
+                    $database->execute(
+                        'UPDATE salary_components SET component_type = :component_type, amount = :amount, notes = :notes '
+                        . 'WHERE owner_id = :owner_id AND income_record_id = :income_id AND id = :id',
+                        $parameters + $component
+                    );
+                }
+                $after = $values + ['status' => 'active',
+                    'component_amounts' => array_column($components, 'amount')];
+            }
+            RecordChangeAudit::append($database, $ownerId, 'income', $incomeId, $values === null ? 'voided' : 'corrected', $before, $after);
+            return $this->findByOwnerAndId($ownerId, $incomeId)
+                ?? throw new RuntimeException('The changed salary could not be loaded.');
+        });
     }
 
     /**
@@ -193,7 +305,9 @@ final class SalaryRepository
                         : (string) $component['seed_payload_hash']
                 ),
                 $components
-            )
+            ),
+            status: (string) $row['status'],
+            changeable: (bool) ($row['changeable'] ?? false)
         );
     }
 

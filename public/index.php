@@ -5,9 +5,11 @@ declare(strict_types=1);
 use FinTrack\Domain\Finance\AccountService;
 use FinTrack\Domain\Finance\BudgetService;
 use FinTrack\Domain\Finance\BillService;
+use FinTrack\Domain\Finance\ContributionService;
 use FinTrack\Domain\Finance\GoalService;
 use FinTrack\Domain\Finance\IncomeSourceService;
 use FinTrack\Domain\Finance\OtherIncomeService;
+use FinTrack\Domain\Finance\RecordCorrectionService;
 use FinTrack\Domain\Finance\SalaryService;
 use FinTrack\Domain\Payslips\LocalPayslipDocumentExtractor;
 use FinTrack\Domain\Payslips\PayslipExtractionService;
@@ -15,15 +17,18 @@ use FinTrack\Domain\Payslips\PayslipFileService;
 use FinTrack\Domain\Payslips\PayslipReviewService;
 use FinTrack\Domain\Reports\ReportService;
 use FinTrack\Domain\Rentals\RentalService;
+use FinTrack\Domain\Zakat\ZakatWorkflowService;
 use FinTrack\Http\Controllers\AccountController;
 use FinTrack\Http\Controllers\BillController;
 use FinTrack\Http\Controllers\BudgetController;
+use FinTrack\Http\Controllers\ContributionController;
 use FinTrack\Http\Controllers\GoalController;
 use FinTrack\Http\Controllers\OtherIncomeController;
 use FinTrack\Http\Controllers\PayslipController;
 use FinTrack\Http\Controllers\ReportController;
 use FinTrack\Http\Controllers\RentalController;
 use FinTrack\Http\Controllers\SalaryController;
+use FinTrack\Http\Controllers\ZakatController;
 use FinTrack\Http\Middleware\AuthMiddleware;
 use FinTrack\Http\Middleware\SecurityMiddleware;
 use FinTrack\Http\Router;
@@ -31,6 +36,7 @@ use FinTrack\Persistence\AccountRepository;
 use FinTrack\Persistence\BudgetRepository;
 use FinTrack\Persistence\BillRepository;
 use FinTrack\Persistence\Database;
+use FinTrack\Persistence\ContributionRepository;
 use FinTrack\Persistence\GoalRepository;
 use FinTrack\Persistence\IncomeSourceRepository;
 use FinTrack\Persistence\OtherIncomeRepository;
@@ -38,6 +44,7 @@ use FinTrack\Persistence\PayslipReviewRepository;
 use FinTrack\Persistence\ReportRepository;
 use FinTrack\Persistence\RentalRepository;
 use FinTrack\Persistence\SalaryRepository;
+use FinTrack\Persistence\ZakatRepository;
 use FinTrack\Support\ErrorHandler;
 use FinTrack\Support\HttpException;
 
@@ -99,7 +106,20 @@ try {
     $reportService = new ReportService($reportRepository);
     $reportController = new ReportController($reportService, $authMiddleware);
     $rentalController = new RentalController(new RentalService(new RentalRepository($database)), $authMiddleware, $billService);
-    $goalController = new GoalController(new GoalService(new GoalRepository($database)), $authMiddleware);
+    $goalService = new GoalService(new GoalRepository($database));
+    $goalController = new GoalController($goalService, $authMiddleware);
+    $contributionRepository = new ContributionRepository($database);
+    $contributionService = new ContributionService($contributionRepository);
+    $zakatService = new ZakatWorkflowService(new ZakatRepository($database), $contributionService);
+    $contributionController = new ContributionController(
+        $contributionService,
+        new RecordCorrectionService($contributionRepository),
+        $billService,
+        $authMiddleware,
+        $goalService,
+        $zakatService
+    );
+    $zakatController = new ZakatController($zakatService, $authMiddleware);
     $payslipConfig = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
         . 'config' . DIRECTORY_SEPARATOR . 'payslip.php';
     $payslipFiles = new PayslipFileService(
@@ -131,6 +151,8 @@ try {
     $reportController->registerRoutes($router);
     $rentalController->registerRoutes($router);
     $goalController->registerRoutes($router);
+    $contributionController->registerRoutes($router);
+    $zakatController->registerRoutes($router);
     $payslipController->registerRoutes($router);
     $response = $router->dispatch(
         $method,

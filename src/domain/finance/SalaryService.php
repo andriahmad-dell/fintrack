@@ -123,6 +123,90 @@ class SalaryService
         ]);
     }
 
+    /** @param array<string, mixed> $input */
+    public function correct(string $ownerId, string $incomeId, array $input): IncomeRecord
+    {
+        $this->assertId($ownerId, 'owner_id');
+        $this->assertId($incomeId, 'id');
+        $this->assertAllowedKeys($input, ['amount', 'earning_period', 'received_date', 'components']);
+        $amount = $this->requiredAmount($input, 'amount', false);
+        $raw = $input['components'] ?? null;
+        if (!is_array($raw) || !array_is_list($raw)) {
+            throw new SalaryValidationException('components', 'Supply all existing salary components.');
+        }
+        $ids = [];
+        $plain = [];
+        foreach ($raw as $index => $component) {
+            if (!is_array($component)) {
+                throw new SalaryValidationException('components.' . $index, 'Each salary component must be an object.');
+            }
+            $id = $this->optionalId($component, 'id');
+            if ($id !== null && in_array($id, $ids, true)) {
+                throw new SalaryValidationException('components.' . $index . '.id', 'A component cannot be repeated.');
+            }
+            $ids[] = $id;
+            unset($component['id']);
+            $plain[] = $component;
+        }
+        $components = $this->components($plain);
+        $modelComponents = [];
+        foreach ($components as $index => &$component) {
+            $component['id'] = $ids[$index];
+            if (str_replace(['-', ' '], '_', strtolower(trim($component['component_type']))) === 'take_home_pay'
+                && $component['amount'] !== $amount) {
+                throw new SalaryValidationException('components.' . $index . '.amount', 'Take-home pay must match the salary amount.');
+            }
+            $modelComponents[] = new SalaryComponent(
+                (string) ($index + 1),
+                $ownerId,
+                $incomeId,
+                $component['component_type'],
+                $component['amount'],
+                $component['notes'],
+                null,
+                null
+            );
+        }
+        unset($component);
+        $period = $this->requiredPeriod($input, 'earning_period');
+        $receivedDate = $this->optionalDate($input, 'received_date');
+        $candidate = new IncomeRecord(
+            $incomeId,
+            $ownerId,
+            'salary',
+            null,
+            $amount,
+            $period,
+            $receivedDate,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            $modelComponents
+        );
+        try {
+            $reconciliation = $candidate->componentReconciliation();
+        } catch (InvalidArgumentException) {
+            throw new SalaryValidationException('components', 'The component total exceeds the supported amount.');
+        }
+        if ($reconciliation !== null && !$reconciliation['matches']) {
+            throw new SalaryValidationException('components', 'The components must reconcile to the salary amount.');
+        }
+        return $this->repository->correct($ownerId, $incomeId, [
+            'amount' => $amount, 'earning_period' => $period, 'received_date' => $receivedDate,
+        ], $components);
+    }
+
+    public function void(string $ownerId, string $incomeId): IncomeRecord
+    {
+        $this->assertId($ownerId, 'owner_id');
+        $this->assertId($incomeId, 'id');
+        return $this->repository->void($ownerId, $incomeId);
+    }
+
     /**
      * @return list<array{component_type: string, amount: string, notes: ?string}>
      */

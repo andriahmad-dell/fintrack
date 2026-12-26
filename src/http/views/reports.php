@@ -23,6 +23,7 @@ $basisLabel = static fn (string $basis): string => match ($basis) {
     'due_date' => 'Due date',
     'payment_date' => 'Payment date',
     'transaction_date' => 'Transaction date',
+    'contribution_date' => 'Contribution date',
     'budget_month' => 'Budget month',
     'snapshot_date' => 'Snapshot date',
     default => 'Source-specific date',
@@ -287,9 +288,21 @@ $billBasisValue = $selectionValue($query, 'bill_basis', 'due_date');
                 </dl>
             <?php endif; ?>
         </section>
+        <section class="card report-card" aria-labelledby="report-giving-heading">
+            <h2 id="report-giving-heading">Actual contributions</h2>
+            <p class="report-value"><?= $escape($formatIdr($metrics['contributions']['amount'])) ?></p>
+            <p class="field-help">By contribution date. These amounts are also represented by their single expense movement; they are not added again to cash flow.</p>
+            <ul>
+                <?php foreach ($metrics['contributions']['categories'] as $category): ?>
+                    <li><?= $escape(ucfirst($category['category'])) ?>: <?= $escape($formatIdr($category['amount'])) ?></li>
+                <?php endforeach; ?>
+            </ul>
+            <p>No estimate available; estimated and remaining amounts are unavailable until estimates are implemented.</p>
+            <a class="report-detail-link" href="<?= $escape($reportLink('contributions')) ?>">Review contribution records</a>
+        </section>
     </div>
     <p class="report-availability-note">
-        Reports for goals, contributions, rentals, and consumption will be available when their source records are implemented.
+        Reports for goals, rentals, and consumption remain dependent on their source report sections.
     </p>
 <?php endif; ?>
 
@@ -297,6 +310,7 @@ $billBasisValue = $selectionValue($query, 'bill_basis', 'due_date');
     <?php
     $period = $drilldown['period'];
     $metricLabels = [
+        'contributions' => 'Contribution records',
         'income' => 'Income records',
         'actual_spending' => 'Actual spending records',
         'budget_planned' => 'Planned budget records',

@@ -42,6 +42,7 @@ final class ReportContractTest extends TestCase
         self::assertStringContainsString('2026-05-01 to 2026-05-31', $response->body());
         self::assertStringContainsString('Received date', $response->body());
         self::assertStringContainsString('Payment date', $response->body());
+        self::assertStringContainsString('No estimate available', $response->body());
         self::assertStringContainsString('/reports/77/records?metric=income', $response->body());
         self::assertStringContainsString('aria-current="page"', $response->body());
     }
@@ -162,6 +163,7 @@ final class ReportContractTest extends TestCase
                     'basis' => 'payment_date',
                 ],
                 'category_spending' => [],
+                'contributions' => ['amount' => '0', 'count' => 0, 'basis' => 'contribution_date', 'categories' => []],
                 'snapshots' => ['basis' => 'snapshot_date', 'count' => 0, 'records' => []],
             ],
             'comparison' => [

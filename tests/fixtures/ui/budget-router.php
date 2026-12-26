@@ -57,6 +57,7 @@ if ($mode === 'review') {
             'name' => 'Synthetic household costs',
             'category' => 'Household',
             'planned_amount' => '200000',
+            'status' => 'active',
             'seed_source_key' => null,
             'seed_payload_hash' => null,
         ]],

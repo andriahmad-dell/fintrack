@@ -30,6 +30,14 @@ final class BudgetController
             '/budgets/{id}',
             fn (array $parameters, array $context): Response => $this->update($parameters['id'], $context)
         );
+        $router->post(
+            '/budgets/{id}/archive',
+            fn (array $parameters, array $context): Response => $this->archive($parameters['id'], $context)
+        );
+        $router->post(
+            '/budgets/{id}/lines/{lineId}/retire',
+            fn (array $parameters, array $context): Response => $this->retireLine($parameters['id'], $parameters['lineId'], $context)
+        );
     }
 
     /**
@@ -99,6 +107,24 @@ final class BudgetController
             );
 
             return Response::json(['budget' => $budget->toArray()]);
+        } catch (BudgetValidationException $exception) {
+            return $this->validationResponse($exception);
+        }
+    }
+
+    private function archive(string $budgetId, array $context): Response
+    {
+        try {
+            return Response::json(['budget' => $this->service->archive($this->ownerId($context), $budgetId)->toArray()]);
+        } catch (BudgetValidationException $exception) {
+            return $this->validationResponse($exception);
+        }
+    }
+
+    private function retireLine(string $budgetId, string $lineId, array $context): Response
+    {
+        try {
+            return Response::json(['budget' => $this->service->retireLine($this->ownerId($context), $budgetId, $lineId)->toArray()]);
         } catch (BudgetValidationException $exception) {
             return $this->validationResponse($exception);
         }

@@ -16,6 +16,7 @@ final readonly class MonthlyBudget
      *     name: string,
      *     category: string,
      *     planned_amount: string,
+     *     status: string,
      *     seed_source_key: ?string,
      *     seed_payload_hash: ?string
      * }> $lineItems
@@ -73,6 +74,7 @@ final readonly class MonthlyBudget
      *     name: string,
      *     category: string,
      *     planned_amount: string,
+     *     status: string,
      *     seed_source_key: ?string,
      *     seed_payload_hash: ?string
      * }>
@@ -139,6 +141,7 @@ final readonly class MonthlyBudget
      *         name: string,
      *         category: string,
      *         planned_amount: string,
+     *         status: string,
      *         actual_amount: string,
      *         variance: string
      *     }>
@@ -154,6 +157,7 @@ final readonly class MonthlyBudget
                 'name' => $lineItem['name'],
                 'category' => $lineItem['category'],
                 'planned_amount' => $lineItem['planned_amount'],
+                'status' => $lineItem['status'],
                 'actual_amount' => (string) $this->actualAmount($lineItem['id']),
                 'variance' => (string) $this->variance($lineItem['id']),
             ];
@@ -172,7 +176,7 @@ final readonly class MonthlyBudget
      */
     private static function validateLineItem(array $lineItem, string $ownerId, string $budgetId): void
     {
-        foreach (['id', 'owner_id', 'budget_id', 'name', 'category', 'planned_amount'] as $field) {
+        foreach (['id', 'owner_id', 'budget_id', 'name', 'category', 'planned_amount', 'status'] as $field) {
             if (!isset($lineItem[$field]) || !is_string($lineItem[$field])) {
                 throw new InvalidArgumentException('BudgetLineItem.' . $field . ' is invalid.');
             }
@@ -194,6 +198,9 @@ final readonly class MonthlyBudget
 
         self::assertText($lineItem['name'], 120, 'BudgetLineItem.name');
         self::assertText($lineItem['category'], 80, 'BudgetLineItem.category');
+        if (!in_array($lineItem['status'], ['active', 'retired'], true)) {
+            throw new InvalidArgumentException('BudgetLineItem.status is invalid.');
+        }
 
         try {
             $amount = Money::fromIdr($lineItem['planned_amount']);

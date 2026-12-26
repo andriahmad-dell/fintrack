@@ -27,6 +27,8 @@ final class BillController
     {
         $router->get('/bills', fn (array $parameters, array $context): Response => $this->show($context));
         $router->post('/bills', fn (array $parameters, array $context): Response => $this->createOneTime($context));
+        $router->put('/bills/{id}', fn (array $p, array $c): Response => $this->correctOccurrence($p['id'], $c));
+        $router->post('/bills/{id}/cancel', fn (array $p, array $c): Response => $this->cancelOccurrence($p['id'], $c));
         $router->post('/bill-series', fn (array $parameters, array $context): Response => $this->createSeries($context));
         $router->post(
             '/bill-series/{id}/occurrences',
@@ -88,6 +90,33 @@ final class BillController
             return Response::json(['bill' => $bill->toArray()], 201, [
                 'Location' => '/bills?month=' . rawurlencode(substr($bill->dueDate, 0, 7)),
             ]);
+        } catch (BillValidationException $exception) {
+            return $this->validationResponse($exception);
+        } catch (BillConflictException $exception) {
+            return $this->conflictResponse($exception);
+        }
+    }
+
+    /** @param array<string, mixed> $context */
+    private function correctOccurrence(string $billId, array $context): Response
+    {
+        try {
+            $bill = $this->service->correctOccurrence($this->ownerId($context), $billId, $this->requestBody($context));
+            return Response::json(['bill' => $bill->toArray()]);
+        } catch (BillValidationException $exception) {
+            return $this->validationResponse($exception);
+        } catch (BillConflictException $exception) {
+            return $this->conflictResponse($exception);
+        }
+    }
+
+    /** @param array<string, mixed> $context */
+    private function cancelOccurrence(string $billId, array $context): Response
+    {
+        try {
+            $this->assertAllowedBodyKeys($this->requestBody($context), []);
+            $bill = $this->service->cancelOccurrence($this->ownerId($context), $billId);
+            return Response::json(['bill' => $bill->toArray()]);
         } catch (BillValidationException $exception) {
             return $this->validationResponse($exception);
         } catch (BillConflictException $exception) {

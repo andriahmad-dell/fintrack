@@ -21,6 +21,7 @@ class ReportService
         'category_spending',
         'bills',
         'snapshots',
+        'contributions',
     ];
 
     public function __construct(private readonly ReportRepository $repository)
@@ -277,6 +278,27 @@ class ReportService
 
         usort($categories, static fn (array $left, array $right): int => strcmp($left['category'], $right['category']));
 
+        $contributionTotal = Money::fromIdr('0');
+        $contributionCategories = [];
+        $contributionCount = 0;
+        foreach ($data['contributions'] as $contribution) {
+            if ((string) ($contribution['owner_id'] ?? '') !== $ownerId
+                || !$this->dateMatches((string) ($contribution['date'] ?? ''), $selection)) {
+                continue;
+            }
+            $amount = $this->money($contribution, 'amount');
+            $category = (string) $contribution['category'];
+            $contributionTotal = $contributionTotal->add($amount);
+            $contributionCategories[$category] ??= Money::fromIdr('0');
+            $contributionCategories[$category] = $contributionCategories[$category]->add($amount);
+            $contributionCount++;
+        }
+        ksort($contributionCategories);
+        $givingCategories = [];
+        foreach ($contributionCategories as $category => $amount) {
+            $givingCategories[] = ['category' => $category, 'amount' => (string) $amount];
+        }
+
         return [
             'income' => [
                 'amount' => (string) $incomeTotal,
@@ -308,6 +330,10 @@ class ReportService
                 'basis' => $selection['bill_basis'],
             ],
             'category_spending' => $categories,
+            'contributions' => [
+                'amount' => (string) $contributionTotal, 'count' => $contributionCount,
+                'basis' => 'contribution_date', 'categories' => $givingCategories,
+            ],
             'snapshots' => [
                 'basis' => 'snapshot_date',
                 'count' => count($snapshots),
@@ -322,6 +348,14 @@ class ReportService
      */
     private function normalizeRecord(array $row, ReportPeriod $period, string $metric): array
     {
+        if ($metric === 'contributions') {
+            return [
+                'id' => (string) $row['id'], 'date' => (string) $row['date'],
+                'description' => ucfirst((string) $row['category']) . ' contribution',
+                'amount' => (string) $row['amount'], 'category' => (string) $row['category'],
+                'basis' => 'contribution_date',
+            ];
+        }
         if ($metric === 'income') {
             $date = $period->incomeBasis === 'earning_period'
                 ? (string) $row['earning_period']
@@ -476,6 +510,7 @@ class ReportService
     private function basisForMetric(ReportPeriod $period, string $metric): string
     {
         return match ($metric) {
+            'contributions' => 'contribution_date',
             'income' => $period->incomeBasis,
             'budget_planned', 'budget_actual' => 'budget_month',
             'bills' => $period->billBasis,

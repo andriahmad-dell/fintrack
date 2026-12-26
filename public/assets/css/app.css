@@ -260,6 +260,24 @@ button,
     gap: 1.1rem;
 }
 
+.zakat-source legend {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.zakat-source legend label {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.zakat-source legend input {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+}
+
 .form-field label {
     font-weight: 650;
 }
@@ -357,6 +375,12 @@ button,
 
 .goal-card {
     overflow-wrap: anywhere;
+}
+
+.contribution-correction-summary {
+    min-height: 44px;
+    padding-block: 0.6rem;
+    cursor: pointer;
 }
 
 .button-secondary {

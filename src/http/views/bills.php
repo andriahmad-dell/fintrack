@@ -165,7 +165,29 @@ $today = date('Y-m-d');
                     <?php if ($bill->settlementNotes !== null && $bill->settlementNotes !== ''): ?>
                         <p class="bill-note"><strong>Settlement note:</strong> <?= $escape($bill->settlementNotes) ?></p>
                     <?php endif; ?>
-                    <?php if ($bill->status !== 'paid'): ?>
+                    <?php if (!in_array($bill->status, ['paid', 'cancelled'], true)): ?>
+                        <?php if ($bill->changeable): ?>
+                        <details>
+                            <summary>Correct bill</summary>
+                            <form class="entry-form bill-form" action="/bills/<?= $escape(rawurlencode($bill->id)) ?>" method="post" data-bill-json-form data-http-method="PUT" novalidate>
+                                <input type="hidden" name="_csrf" value="<?= $escape($csrfToken) ?>">
+                                <p class="field-error" data-bill-global-error role="alert" tabindex="-1" hidden></p>
+                                <p class="field-help">Due-period totals will update; payment history and the ledger will not change. Linked bills cannot be changed without reconciliation.</p>
+                                <div class="form-field"><label>Name <input name="name" value="<?= $escape($bill->name) ?>" maxlength="120" required></label></div>
+                                <div class="form-field"><label>Category <input name="category" value="<?= $escape($bill->category) ?>" maxlength="100" required></label></div>
+                                <div class="form-field"><label>Due date <input type="date" name="due_date" value="<?= $escape($bill->dueDate) ?>" required></label></div>
+                                <div class="form-field"><label>Notes <textarea name="notes"><?= $escape($bill->notes ?? '') ?></textarea></label></div>
+                                <button class="button button-secondary" type="submit">Save correction</button>
+                                <p class="status-message" role="status" aria-live="polite"></p>
+                            </form>
+                        </details>
+                        <form class="entry-form bill-form" action="/bills/<?= $escape(rawurlencode($bill->id)) ?>/cancel" method="post" data-bill-json-form data-confirm="Cancel this bill? Its history will be retained." novalidate>
+                            <input type="hidden" name="_csrf" value="<?= $escape($csrfToken) ?>">
+                            <p class="field-error" data-bill-global-error role="alert" tabindex="-1" hidden></p>
+                            <button class="button button-secondary" type="submit">Cancel bill</button>
+                            <p class="status-message" role="status" aria-live="polite"></p>
+                        </form>
+                        <?php endif; ?>
                         <details class="bill-settlement-details">
                             <summary class="button button-secondary">Settle bill</summary>
                             <form

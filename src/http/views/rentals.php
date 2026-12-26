@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use FinTrack\Domain\Finance\Money;
+
 $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $begin = static function (string $action, string $csrfToken, string $method = 'POST') use ($escape): void {
     ?>
-    <form class="entry-form" action="<?= $escape($action) ?>" method="post" data-rental-form data-http-method="<?= $escape($method) ?>">
+    <form class="entry-form" action="<?= $escape($action) ?>" method="post" data-rental-form data-http-method="<?= $escape($method) ?>"<?php if (str_ends_with($action, '/cancel') || str_ends_with($action, '/archive')): ?> data-confirm="Continue? History will be retained."<?php endif; ?>>
         <input type="hidden" name="_csrf" value="<?= $escape($csrfToken) ?>">
         <p class="field-error" role="alert" data-rental-error tabindex="-1" hidden></p>
     <?php
@@ -83,6 +85,36 @@ $accountSelect = static function (array $accounts) use ($escape): void {
     $propertyLeases = array_values(array_filter($data['leases'], static fn (array $row): bool => (string) $row['property_id'] === $propertyId));
     $propertyCharges = array_values(array_filter($data['charges'], static fn (array $row): bool => (string) $row['property_id'] === $propertyId));
     $propertyDeposits = array_values(array_filter($data['deposits'], static fn (array $row): bool => (string) $row['property_id'] === $propertyId));
+    $hasOpenObligations = false;
+    foreach ($propertyLeases as $lease) {
+        if (strtolower((string) $lease['status']) === 'active' && ($lease['end_date'] === null || $lease['end_date'] >= date('Y-m-d'))) {
+            $hasOpenObligations = true;
+        }
+    }
+    foreach ($propertyCharges as $charge) {
+        if ($charge['status'] !== 'cancelled'
+            && (!isset($charge['paid_amount']) || str_starts_with((string) Money::fromIdr((string) $charge['paid_amount'])->subtract(Money::fromIdr((string) $charge['amount_due'])), '-'))) {
+            $hasOpenObligations = true;
+        }
+    }
+    foreach ($propertyDeposits as $deposit) {
+        if (!in_array($deposit['status'], ['refunded', 'cancelled'], true)) {
+            $hasOpenObligations = true;
+        }
+    }
+    foreach ($data['costs'] as $cost) {
+        if ($cost['record_status'] !== 'active' || $cost['paid_date'] !== null) {
+            continue;
+        }
+        if ((string) $cost['property_id'] === $propertyId) {
+            $hasOpenObligations = true;
+        }
+        foreach ($data['allocations'] as $allocation) {
+            if ((string) $allocation['property_id'] === $propertyId && (string) $allocation['cost_id'] === (string) $cost['id']) {
+                $hasOpenObligations = true;
+            }
+        }
+    }
     $summary = $report['properties'][$propertyId];
     $chargeSummaries = [];
     foreach ($summary['charges'] as $chargeSummary) {
@@ -101,6 +133,11 @@ $accountSelect = static function (array $accounts) use ($escape): void {
     <section class="card">
         <h2><?= $escape((string) $property['name']) ?> (<?= $escape((string) $property['property_type']) ?>)</h2>
         <p>Occupancy: <?= $escape((string) $property['occupancy_status']) ?></p>
+        <?php if (($property['archival_status'] ?? 'active') === 'active' && !$hasOpenObligations): ?>
+        <?php $begin('/rentals/properties/' . rawurlencode($propertyId) . '/archive', $csrfToken); ?>
+        <p class="field-help">Clear active leases and unresolved obligations before archiving.</p>
+        <?php $finish('Archive property'); ?>
+        <?php endif; ?>
         <dl class="summary-list">
             <div><dt>Rent due in period</dt><dd><?= $escape($summary['rent_due']) ?></dd></div>
             <div><dt>Rent received</dt><dd><?= $escape($summary['rent_received']) ?></dd></div>
@@ -174,13 +211,31 @@ $accountSelect = static function (array $accounts) use ($escape): void {
                         <?php endif; ?>
                     <?php endforeach; ?>
                 </ul>
+                <?php
+                $hasPayment = array_filter($data['payments'], static fn (array $payment): bool => (string) $payment['property_id'] === $propertyId && (string) $payment['charge_id'] === (string) $charge['id']) !== [];
+                ?>
+                <?php if (($property['archival_status'] ?? 'active') === 'active' && $charge['status'] !== 'cancelled'
+                    && (string) ($charge['paid_amount'] ?? '0') === '0' && !$hasPayment
+                    && ($charge['paid_date'] ?? null) === null && ($charge['income_record_id'] ?? null) === null
+                    && ($charge['transaction_id'] ?? null) === null): ?>
+                <details><summary>Correct charge</summary>
+                    <?php $begin($prefix . '/charges/' . rawurlencode((string) $charge['id']), $csrfToken, 'PUT'); ?>
+                    <div class="form-field"><label>Due date <input type="date" name="due_date" value="<?= $escape((string) $charge['due_date']) ?>" required></label></div>
+                    <div class="form-field"><label>Amount due (IDR) <input name="amount_due" value="<?= $escape((string) $charge['amount_due']) ?>" inputmode="numeric" required></label></div>
+                    <?php $finish('Save charge correction'); ?>
+                </details>
+                <?php $begin($prefix . '/charges/' . rawurlencode((string) $charge['id']) . '/cancel', $csrfToken); ?>
+                <?php $finish('Cancel charge'); ?>
+                <?php endif; ?>
+                <?php if ($charge['status'] !== 'cancelled'): ?>
                 <?php $begin($prefix . '/charges/' . rawurlencode((string) $charge['id']) . '/payments', $csrfToken); ?>
                 <div class="form-field"><label>Payment amount (IDR) <input name="amount" inputmode="numeric" pattern="[0-9]+" required></label></div>
                 <div class="form-field"><label>Received date <input type="date" name="received_date" required></label></div>
                 <div class="form-field"><label>Existing income ID (optional) <input name="income_record_id" inputmode="numeric"></label></div>
                 <div class="form-field"><label>Existing transaction ID (optional) <input name="transaction_id" inputmode="numeric"></label></div>
                 <?php $accountSelect($accounts);
-                $finish('Save rent payment'); ?>
+                    $finish('Save rent payment'); ?>
+                <?php endif; ?>
             <?php endforeach; ?>
         </section>
         <section class="card">
@@ -191,7 +246,7 @@ $accountSelect = static function (array $accounts) use ($escape): void {
             <div class="form-field"><label>Deposit notes <textarea name="notes"></textarea></label></div>
             <?php $finish('Save deposit'); ?>
             <?php foreach ($propertyDeposits as $deposit): ?>
-                <h4>Deposit <?= $escape((string) $deposit['id']) ?>: <?= $escape((string) $deposit['amount']) ?></h4>
+                <h4>Deposit <?= $escape((string) $deposit['id']) ?>: <?= $escape((string) $deposit['amount']) ?><?= $deposit['status'] === 'cancelled' ? ' (cancelled)' : '' ?></h4>
                 <ul>
                     <?php foreach ($data['deposit_movements'] as $movement): ?>
                         <?php if ((string) $movement['property_id'] === $propertyId && (string) $movement['deposit_id'] === (string) $deposit['id']): ?>
@@ -199,13 +254,31 @@ $accountSelect = static function (array $accounts) use ($escape): void {
                         <?php endif; ?>
                     <?php endforeach; ?>
                 </ul>
+                <?php
+                $hasDepositMovement = array_filter($data['deposit_movements'], static fn (array $movement): bool => (string) $movement['property_id'] === $propertyId && (string) $movement['deposit_id'] === (string) $deposit['id']) !== [];
+                ?>
+                <?php if (($property['archival_status'] ?? 'active') === 'active' && $deposit['status'] === 'pending'
+                    && !$hasDepositMovement && ($deposit['received_date'] ?? null) === null
+                    && ($deposit['refunded_date'] ?? null) === null && (string) ($deposit['refunded_amount'] ?? '0') === '0'
+                    && ($deposit['transaction_id'] ?? null) === null): ?>
+                <details><summary>Correct deposit</summary>
+                    <?php $begin($prefix . '/deposits/' . rawurlencode((string) $deposit['id']), $csrfToken, 'PUT'); ?>
+                    <div class="form-field"><label>Amount (IDR) <input name="amount" value="<?= $escape((string) $deposit['amount']) ?>" inputmode="numeric" required></label></div>
+                    <div class="form-field"><label>Notes <textarea name="notes"><?= $escape((string) ($deposit['notes'] ?? '')) ?></textarea></label></div>
+                    <?php $finish('Save deposit correction'); ?>
+                </details>
+                <?php $begin($prefix . '/deposits/' . rawurlencode((string) $deposit['id']) . '/cancel', $csrfToken); ?>
+                <?php $finish('Cancel deposit'); ?>
+                <?php endif; ?>
+                <?php if ($deposit['status'] !== 'cancelled'): ?>
                 <?php $begin($prefix . '/deposits/' . rawurlencode((string) $deposit['id']) . '/movements', $csrfToken); ?>
                 <div class="form-field"><label>Movement <select name="direction"><option value="receipt">Receipt</option><option value="refund">Refund</option></select></label></div>
                 <div class="form-field"><label>Amount (IDR) <input name="amount" inputmode="numeric" pattern="[0-9]+" required></label></div>
                 <div class="form-field"><label>Date <input type="date" name="date" required></label></div>
                 <div class="form-field"><label>Existing liability transaction ID (optional) <input name="transaction_id" inputmode="numeric"></label></div>
                 <?php $accountSelect($accounts);
-                $finish('Save deposit movement'); ?>
+                    $finish('Save deposit movement'); ?>
+                <?php endif; ?>
             <?php endforeach; ?>
         </section>
         <section class="card">
@@ -214,7 +287,7 @@ $accountSelect = static function (array $accounts) use ($escape): void {
             <ul>
                 <?php foreach ($data['costs'] as $cost): ?>
                     <?php
-                    $costAllocations = array_values(array_filter($data['allocations'], static fn (array $row): bool => (string) $row['cost_id'] === (string) $cost['id']));
+                        $costAllocations = array_values(array_filter($data['allocations'], static fn (array $row): bool => (string) $row['cost_id'] === (string) $cost['id']));
                     $share = $costAllocations === [] && (string) $cost['property_id'] === $propertyId ? (string) $cost['amount'] : null;
                     foreach ($costAllocations as $allocation) {
                         if ((string) $allocation['property_id'] === $propertyId) {
@@ -223,7 +296,23 @@ $accountSelect = static function (array $accounts) use ($escape): void {
                     }
                     ?>
                     <?php if ($share !== null): ?>
-                        <li><?= $escape((string) $cost['category']) ?>: <?= $escape($share) ?>, incurred <?= $escape((string) $cost['incurred_date']) ?>, <?= $cost['paid_date'] === null ? 'unpaid' : 'paid ' . $escape((string) $cost['paid_date']) ?></li>
+                        <li><?= $escape((string) $cost['category']) ?>: <?= $escape($share) ?>, incurred <?= $escape((string) $cost['incurred_date']) ?>, <?= $cost['record_status'] === 'cancelled' ? 'cancelled' : ($cost['paid_date'] === null ? 'unpaid' : 'paid ' . $escape((string) $cost['paid_date'])) ?></li>
+                        <?php if (($property['archival_status'] ?? 'active') === 'active' && (string) $cost['property_id'] === $propertyId
+                            && $cost['record_status'] === 'active' && $cost['paid_date'] === null && $costAllocations === []
+                            && ($cost['movement_id'] ?? null) === null && ($cost['transaction_id'] ?? null) === null && ($cost['bill_id'] ?? null) === null): ?>
+                        <li>
+                            <details><summary>Correct cost</summary>
+                                <?php $begin($prefix . '/costs/' . rawurlencode((string) $cost['id']), $csrfToken, 'PUT'); ?>
+                                <div class="form-field"><label>Category <input name="category" value="<?= $escape((string) $cost['category']) ?>" maxlength="100" required></label></div>
+                                <div class="form-field"><label>Amount (IDR) <input name="amount" value="<?= $escape((string) $cost['amount']) ?>" inputmode="numeric" required></label></div>
+                                <div class="form-field"><label>Incurred date <input type="date" name="incurred_date" value="<?= $escape((string) $cost['incurred_date']) ?>" required></label></div>
+                                <div class="form-field"><label>Notes <textarea name="notes"><?= $escape((string) ($cost['notes'] ?? '')) ?></textarea></label></div>
+                                <?php $finish('Save cost correction'); ?>
+                            </details>
+                            <?php $begin($prefix . '/costs/' . rawurlencode((string) $cost['id']) . '/cancel', $csrfToken); ?>
+                            <?php $finish('Cancel cost'); ?>
+                        </li>
+                        <?php endif; ?>
                     <?php endif; ?>
                 <?php endforeach; ?>
             </ul>

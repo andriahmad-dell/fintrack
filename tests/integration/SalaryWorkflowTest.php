@@ -240,6 +240,7 @@ final class SalaryWorkflowTest extends TestCase
             'income_records',
             'income_sources',
             'monthly_budgets',
+            'payslip_reviews',
             'salary_components',
             'transactions',
             'users',
@@ -255,13 +256,13 @@ final class SalaryWorkflowTest extends TestCase
             || (int) $pdo->query(
                 'SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS '
                 . 'WHERE CONSTRAINT_SCHEMA = DATABASE()'
-            )->fetchColumn() !== 21
+            )->fetchColumn() !== 23
             || (int) $pdo->query(
                 'SELECT COUNT(DISTINCT CONCAT(TABLE_NAME, \':\', INDEX_NAME)) '
                 . 'FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE()'
-            )->fetchColumn() !== 47
+            )->fetchColumn() !== 53
         ) {
-            self::fail('The salary integration schema does not match the verified migrations.');
+            self::fail('The salary integration schema must include migrations 001, 003 and 004.');
         }
 
         foreach ($expectedTables as $table) {

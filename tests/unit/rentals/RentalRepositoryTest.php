@@ -6,6 +6,11 @@ namespace FinTrack\Tests\Unit\Rentals;
 
 use FinTrack\Persistence\Database;
 use FinTrack\Persistence\RentalRepository;
+use FinTrack\Domain\Rentals\RentalService;
+use FinTrack\Domain\Finance\BillService;
+use FinTrack\Http\Controllers\RentalController;
+use FinTrack\Http\Middleware\AuthMiddleware;
+use FinTrack\Http\Router;
 use FinTrack\Support\HttpException;
 use InvalidArgumentException;
 use PDO;
@@ -15,6 +20,263 @@ use RuntimeException;
 
 final class RentalRepositoryTest extends TestCase
 {
+    public function testLeaseCannotRewriteFinancialTermsAndAuditFailureRollsBack(): void
+    {
+        $pdo = new RentalRecordingPdo();
+        $repository = new RentalRepository(new Database($pdo));
+        try {
+            $repository->updateLease('42', '7', '8', '3', '2026-03-10', null, '1300', 'monthly', 'active', null);
+            self::fail('Historical lease amounts cannot be rewritten.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->statusCode());
+        }
+        self::assertSame(0, $pdo->commitCount);
+        $pdo->failAudit = true;
+        try {
+            $repository->updateLease('42', '7', '8', '3', '2026-03-10', null, '1200', 'monthly', 'active', 'Private note');
+            self::fail('A failed audit must roll back the lease update.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('Audit write failed.', $exception->getMessage());
+        }
+        self::assertSame(2, $pdo->rollbackCount);
+        self::assertSame(0, $pdo->commitCount);
+    }
+
+    public function testPropertyArchiveAndUnpaidChargeChangesProtectDependencies(): void
+    {
+        $pdo = new RentalRecordingPdo();
+        $repository = new RentalRepository(new Database($pdo));
+        $pdo->activeLeaseOverlap = true;
+        try {
+            $repository->archiveProperty('42', '7');
+            self::fail('Active leases block archival.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->statusCode());
+        }
+        $pdo->activeLeaseOverlap = false;
+        self::assertSame('archived', $repository->archiveProperty('42', '7')->archivalStatus);
+        self::assertSame('archived', $pdo->propertyStatus);
+        $foreign = new RentalRecordingPdo();
+        $foreign->propertyExists = false;
+        try {
+            (new RentalRepository(new Database($foreign)))->archiveProperty('43', '7');
+            self::fail('A foreign property cannot be archived.');
+        } catch (HttpException $exception) {
+            self::assertSame(404, $exception->statusCode());
+        }
+        $fresh = new RentalRecordingPdo();
+        $repo = new RentalRepository(new Database($fresh));
+        $repo->changeCharge('42', '7', '9', '2027-01-05', '1200');
+        self::assertSame('1200', $fresh->chargeAmount);
+        $repo->changeCharge('42', '7', '9', null, null);
+        self::assertSame('cancelled', $fresh->chargeStatus);
+        foreach ($fresh->executed as $query) {
+            self::assertStringNotContainsString('DELETE FROM', $query['sql']);
+            self::assertStringNotContainsString('UPDATE transactions', $query['sql']);
+        }
+        $paid = new RentalRecordingPdo();
+        $paid->chargePaid = '100';
+        try {
+            (new RentalRepository(new Database($paid)))->changeCharge('42', '7', '9', null, null);
+            self::fail('A paid charge cannot be cancelled.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->statusCode());
+        }
+    }
+
+    public function testRentalCostChangeRejectsLinkedAndAllocatedCostsAndRollsBackAudit(): void
+    {
+        $pdo = new RentalRecordingPdo();
+        $repository = new RentalRepository(new Database($pdo));
+        $values = ['category' => 'Repair', 'amount' => '500', 'incurred_date' => '2026-06-01', 'notes' => 'Private'];
+        $pdo->costLinked = true;
+        try {
+            $repository->changeCost('42', '7', '11', $values);
+            self::fail('Linked or allocated costs cannot change.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->statusCode());
+        }
+        $pdo->costLinked = false;
+        $pdo->costAllocated = true;
+        try {
+            $repository->changeCost('42', '7', '11', null);
+            self::fail('Allocated costs cannot be cancelled.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->statusCode());
+        }
+        $pdo->costAllocated = false;
+        $pdo->failAudit = true;
+        try {
+            $repository->changeCost('42', '7', '11', $values);
+            self::fail('Audit failure must roll back the cost.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('Audit write failed.', $exception->getMessage());
+        }
+        self::assertSame('100', $pdo->costAmount);
+        self::assertSame(0, $pdo->commitCount);
+    }
+
+    public function testCancelledBillCannotBeLinkedToNewRentalCost(): void
+    {
+        $pdo = new RentalRecordingPdo();
+        $pdo->linkedBillStatus = 'cancelled';
+        try {
+            (new RentalRepository(new Database($pdo)))->createCost(
+                '42',
+                '7',
+                'Repairs',
+                '100',
+                '2026-03-01',
+                null,
+                null,
+                '13',
+                null,
+                false,
+                [],
+                null
+            );
+            self::fail('A cancelled bill must not gain a rental cost.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->statusCode());
+        }
+        self::assertSame(0, $pdo->commitCount);
+    }
+
+    public function testPendingDepositChangesPreserveHistoryAndRollbackOnAuditFailure(): void
+    {
+        $pdo = new RentalRecordingPdo();
+        $repository = new RentalRepository(new Database($pdo));
+        $repository->changeDeposit('42', '7', '5', '1200', 'Private');
+        self::assertSame('1200', $pdo->depositAmount);
+        $pdo->failAudit = true;
+        try {
+            $repository->changeDeposit('42', '7', '5', null, null);
+            self::fail('Cancellation must roll back if the audit fails.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('Audit write failed.', $exception->getMessage());
+        }
+        self::assertSame('pending', $pdo->depositStatus);
+        self::assertSame('1200', $pdo->depositAmount);
+        $pdo->failAudit = false;
+        $repository->changeDeposit('42', '7', '5', null, null);
+        self::assertSame('cancelled', $pdo->depositStatus);
+        foreach ($pdo->executed as $query) {
+            self::assertStringNotContainsString('DELETE FROM', $query['sql']);
+            self::assertStringNotContainsString('UPDATE transactions', $query['sql']);
+        }
+        try {
+            $repository->recordNewDepositMovement('42', '7', '5', 'receipt', '100', '2026-03-10', null, true);
+            self::fail('Cancelled deposits cannot receive movements.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->statusCode());
+        }
+    }
+
+    public function testLinkedAndForeignDepositsCannotBeChanged(): void
+    {
+        $pdo = new RentalRecordingPdo();
+        $pdo->depositMovements = [['movement_id' => '1']];
+        try {
+            (new RentalRepository(new Database($pdo)))->changeDeposit('42', '7', '5', '1200', null);
+            self::fail('A deposit with a movement cannot be corrected.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->statusCode());
+        }
+        $pdo->propertyExists = false;
+        try {
+            (new RentalRepository(new Database($pdo)))->changeDeposit('43', '7', '5', null, null);
+            self::fail('A foreign deposit cannot be changed.');
+        } catch (HttpException $exception) {
+            self::assertSame(404, $exception->statusCode());
+        }
+        self::assertSame('1000', $pdo->depositAmount);
+        self::assertSame(0, $pdo->commitCount);
+    }
+
+    public function testPostedDepositAndInstallmentBlockFinancialChangesWithoutAlteringLinks(): void
+    {
+        $deposit = new RentalRecordingPdo();
+        $deposit->depositStatus = 'received';
+        $deposit->depositMovements = [['movement_id' => '20', 'transaction_id' => '31']];
+        $before = [$deposit->depositStatus, $deposit->depositAmount, $deposit->depositMovements];
+        foreach (['1200', null] as $amount) {
+            try {
+                (new RentalRepository(new Database($deposit)))->changeDeposit('42', '7', '5', $amount, null);
+                self::fail('A posted deposit cannot be changed.');
+            } catch (HttpException $exception) {
+                self::assertSame(409, $exception->statusCode());
+            }
+            self::assertSame($before, [$deposit->depositStatus, $deposit->depositAmount, $deposit->depositMovements]);
+        }
+        $charge = new RentalRecordingPdo();
+        $charge->payments = [['movement_id' => '22', 'income_record_id' => '21', 'transaction_id' => '23']];
+        $before = [$charge->chargeStatus, $charge->chargeAmount, $charge->chargeDate, $charge->payments];
+        try {
+            (new RentalRepository(new Database($charge)))->changeCharge('42', '7', '9', null, null);
+            self::fail('An installment prevents charge cancellation.');
+        } catch (HttpException $exception) {
+            self::assertSame(409, $exception->statusCode());
+        }
+        self::assertSame($before, [$charge->chargeStatus, $charge->chargeAmount, $charge->chargeDate, $charge->payments]);
+        self::assertSame(0, $charge->commitCount);
+    }
+
+    public function testRentalHttpCancellationRejectsPostedDepositWithoutChangingHistory(): void
+    {
+        $pdo = new RentalRecordingPdo();
+        $pdo->depositStatus = 'received';
+        $pdo->depositMovements = [['movement_id' => '20', 'transaction_id' => '31']];
+        $before = [$pdo->depositStatus, $pdo->depositAmount, $pdo->depositMovements];
+        $router = new Router();
+        (new RentalController(new RentalService(new RentalRepository(new Database($pdo))), new AuthMiddleware(), $this->createMock(BillService::class)))->registerRoutes($router);
+        $token = str_repeat('a', 64);
+        $context = ['session' => ['user_id' => '42', 'csrf_token' => $token], 'csrf_request_token' => $token, 'body' => []];
+        self::assertSame(409, $router->dispatch('POST', '/rentals/7/deposits/5/cancel', $context)->status());
+        $pdo->propertyExists = false;
+        $context['session']['user_id'] = '43';
+        self::assertSame(404, $router->dispatch('POST', '/rentals/7/deposits/5/cancel', $context)->status());
+        self::assertSame($before, [$pdo->depositStatus, $pdo->depositAmount, $pdo->depositMovements]);
+        self::assertSame(0, $pdo->commitCount);
+    }
+
+    public function testRentalHttpCorrectionsRejectSharedCostsWithoutChangingAllocations(): void
+    {
+        $pdo = new RentalRecordingPdo();
+        $pdo->costAllocated = true;
+        $router = new Router();
+        (new RentalController(new RentalService(new RentalRepository(new Database($pdo))), new AuthMiddleware(), $this->createMock(BillService::class)))->registerRoutes($router);
+        $token = str_repeat('a', 64);
+        $context = ['session' => ['user_id' => '42', 'csrf_token' => $token], 'csrf_request_token' => $token,
+            'body' => ['category' => 'Repair', 'amount' => '500', 'incurred_date' => '2026-06-01']];
+        self::assertSame(409, $router->dispatch('PUT', '/rentals/7/costs/11', $context)->status());
+        $context['body'] = [];
+        self::assertSame(409, $router->dispatch('POST', '/rentals/7/costs/11/cancel', $context)->status());
+        self::assertTrue($pdo->costAllocated);
+        self::assertSame('100', $pdo->costAmount);
+        self::assertSame(0, $pdo->commitCount);
+    }
+
+    public function testRentalHttpChargeCorrectionAndCancellationRetainHistory(): void
+    {
+        $pdo = new RentalRecordingPdo();
+        $router = new Router();
+        (new RentalController(new RentalService(new RentalRepository(new Database($pdo))), new AuthMiddleware(), $this->createMock(BillService::class)))->registerRoutes($router);
+        $token = str_repeat('a', 64);
+        $context = ['session' => ['user_id' => '42', 'csrf_token' => $token], 'csrf_request_token' => $token,
+            'body' => ['due_date' => '2027-01-05', 'amount_due' => '1200']];
+        self::assertSame(200, $router->dispatch('PUT', '/rentals/7/charges/9', $context)->status());
+        self::assertSame('1200', $pdo->chargeAmount);
+        $context['body'] = [];
+        self::assertSame(200, $router->dispatch('POST', '/rentals/7/charges/9/cancel', $context)->status());
+        self::assertSame('cancelled', $pdo->chargeStatus);
+        self::assertSame('2027-01-05', $pdo->chargeDate);
+        self::assertSame([], $pdo->payments);
+        foreach ($pdo->executed as $query) {
+            self::assertFalse(str_starts_with($query['sql'], 'DELETE '));
+            self::assertFalse(str_starts_with($query['sql'], 'UPDATE transactions'));
+        }
+    }
+
     public function testRejectsMissingAccountChoiceBeforeOpeningTransaction(): void
     {
         $pdo = new RentalRecordingPdo();
@@ -86,9 +348,9 @@ final class RentalRepositoryTest extends TestCase
         }
         self::assertFalse($pdo->insertedTransaction);
         self::assertSame(1, $pdo->rollbackCount);
-        self::assertStringContainsString('owner_id = :owner_id AND property_id = :property_id', $pdo->executed[0]['sql']);
-        self::assertSame('43', $pdo->executed[0]['parameters'][':owner_id']);
-        self::assertSame('7', $pdo->executed[0]['parameters'][':property_id']);
+        self::assertStringContainsString('owner_id = :owner_id AND property_id = :property_id', $pdo->executed[1]['sql']);
+        self::assertSame('43', $pdo->executed[1]['parameters'][':owner_id']);
+        self::assertSame('7', $pdo->executed[1]['parameters'][':property_id']);
     }
 
     public function testRejectsOverpaymentBeforeWrites(): void
@@ -518,6 +780,19 @@ final class RentalRecordingPdo extends PDO
     public bool $leaseExists = true;
     public bool $incomeTransaction = false;
     public bool $depositTransaction = false;
+    public bool $failAudit = false;
+    public bool $costLinked = false;
+    public bool $costAllocated = false;
+    public ?string $linkedBillStatus = null;
+    public string $propertyStatus = 'active';
+    public string $chargeStatus = 'unpaid';
+    public string $chargeAmount = '1000';
+    public string $chargePaid = '0';
+    public string $chargeDate = '2026-03-01';
+    public string $costAmount = '100';
+    public string $depositAmount = '1000';
+    public string $depositStatus = 'pending';
+    private array $snapshot = [];
     public int $lastId = 30;
     public array $payments = [];
     public array $depositMovements = [];
@@ -540,6 +815,7 @@ final class RentalRecordingPdo extends PDO
     public function beginTransaction(): bool
     {
         $this->beginCount++;
+        $this->snapshot = [$this->propertyStatus, $this->chargeStatus, $this->chargeAmount, $this->chargeDate, $this->costAmount, $this->depositAmount, $this->depositStatus];
         $this->active = true;
         return true;
     }
@@ -554,6 +830,7 @@ final class RentalRecordingPdo extends PDO
     public function rollBack(): bool
     {
         $this->rollbackCount++;
+        [$this->propertyStatus, $this->chargeStatus, $this->chargeAmount, $this->chargeDate, $this->costAmount, $this->depositAmount, $this->depositStatus] = $this->snapshot;
         $this->active = false;
         return true;
     }
@@ -581,6 +858,24 @@ final class RentalRecordingStatement extends PDOStatement
     public function execute(?array $params = null): bool
     {
         $this->pdo->executed[] = ['sql' => $this->sql, 'parameters' => $this->parameters];
+        if ($this->pdo->failAudit && str_starts_with($this->sql, 'INSERT INTO record_change_audit')) {
+            throw new RuntimeException('Audit write failed.');
+        }
+        if (str_starts_with($this->sql, 'UPDATE rental_properties SET archival_status')) {
+            $this->pdo->propertyStatus = $this->parameters[':status'];
+        }
+        if (str_starts_with($this->sql, 'UPDATE rental_charges SET due_date')) {
+            $this->pdo->chargeStatus = $this->parameters[':status'];
+            $this->pdo->chargeAmount = $this->parameters[':amount_due'];
+            $this->pdo->chargeDate = $this->parameters[':due_date'];
+        }
+        if (str_starts_with($this->sql, 'UPDATE rental_costs SET category')) {
+            $this->pdo->costAmount = $this->parameters[':amount'];
+        }
+        if (str_starts_with($this->sql, 'UPDATE rental_deposits SET amount')) {
+            $this->pdo->depositAmount = $this->parameters[':amount'];
+            $this->pdo->depositStatus = $this->parameters[':status'];
+        }
         if (str_starts_with($this->sql, 'INSERT INTO transactions')) {
             $this->pdo->insertedTransaction = true;
         }
@@ -593,14 +888,20 @@ final class RentalRecordingStatement extends PDOStatement
     public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
     {
         if (str_contains($this->sql, 'FROM rental_properties')) {
-            return $this->pdo->propertyExists ? ['id' => '7', 'property_type' => 'house'] : false;
+            return $this->pdo->propertyExists ? [
+                'id' => '7', 'property_type' => 'house', 'archival_status' => $this->pdo->propertyStatus,
+                'name' => 'House', 'occupancy_status' => 'vacant', 'notes' => null,
+            ] : false;
         }
         if (str_contains($this->sql, 'FROM rental_tenants')) {
             return $this->pdo->tenantExists ? ['id' => '3'] : false;
         }
         if (str_contains($this->sql, 'FROM rental_leases')) {
-            if (str_contains($this->sql, 'id = :id')) {
-                return $this->pdo->leaseExists ? ['id' => '8'] : false;
+            if (str_contains($this->sql, 'AND id = :id')) {
+                return $this->pdo->leaseExists ? [
+                    'id' => '8', 'tenant_id' => '3', 'start_date' => '2026-03-10', 'end_date' => null,
+                    'rent_amount' => '1200', 'payment_frequency' => 'monthly', 'status' => 'active',
+                ] : false;
             }
             return $this->pdo->activeLeaseOverlap ? ['id' => '8'] : false;
         }
@@ -608,7 +909,35 @@ final class RentalRecordingStatement extends PDOStatement
             return $this->pdo->vacancyOverlap ? ['id' => '8'] : false;
         }
         if (str_contains($this->sql, 'FROM rental_deposits')) {
-            return ['id' => '5', 'owner_id' => '42', 'property_id' => '7', 'lease_id' => '8', 'amount' => '1000', 'notes' => null];
+            if (str_contains($this->sql, 'SELECT id FROM')) {
+                return false;
+            }
+            return ['id' => '5', 'owner_id' => '42', 'property_id' => '7', 'lease_id' => '8', 'amount' => $this->pdo->depositAmount,
+                'status' => $this->pdo->depositStatus, 'received_date' => null, 'refunded_date' => null,
+                'refunded_amount' => '0', 'transaction_id' => null, 'notes' => null];
+        }
+        if (str_contains($this->sql, 'FROM rental_deposit_movements')) {
+            return $this->pdo->depositMovements[0] ?? false;
+        }
+        if (str_contains($this->sql, 'FROM rental_rent_payments')) {
+            return $this->pdo->payments[0] ?? false;
+        }
+        if (str_contains($this->sql, 'FROM rental_cost_allocations')) {
+            return $this->pdo->costAllocated ? ['id' => '4'] : false;
+        }
+        if (str_contains($this->sql, 'FROM rental_costs')) {
+            if (str_contains($this->sql, 'SELECT id FROM')) {
+                return false;
+            }
+            return ['id' => '11', 'record_status' => 'active', 'paid_date' => null, 'movement_id' => null,
+                'transaction_id' => null, 'bill_id' => $this->pdo->costLinked ? '5' : null,
+                'category' => 'Repair', 'amount' => $this->pdo->costAmount, 'incurred_date' => '2026-05-01', 'notes' => null];
+        }
+        if (str_contains($this->sql, 'FROM bills')) {
+            return $this->pdo->linkedBillStatus === null ? false : [
+                'id' => '13', 'status' => $this->pdo->linkedBillStatus, 'paid_date' => null,
+                'actual_amount' => null, 'transaction_id' => null,
+            ];
         }
         if (str_contains($this->sql, 'FROM transactions')) {
             if ($this->pdo->depositTransaction) {
@@ -620,15 +949,20 @@ final class RentalRecordingStatement extends PDOStatement
             return ['id' => '99', 'transaction_type' => 'expense', 'status' => 'posted', 'amount' => '999', 'date' => '2026-04-04'];
         }
         if (str_contains($this->sql, 'FROM income_records')) {
-            return ['id' => '21', 'income_type' => 'other', 'amount' => '100', 'received_date' => '2026-03-10',
+            return ['id' => '21', 'income_type' => 'other', 'status' => 'active', 'amount' => '100', 'received_date' => '2026-03-10',
                 'transaction_id' => $this->pdo->incomeTransaction ? '22' : '23'];
         }
         if (str_contains($this->sql, 'FROM rental_charges')) {
+            if (str_contains($this->sql, 'lease_id = :lease_id') || str_contains($this->sql, 'paid_amount < amount_due')) {
+                return false;
+            }
             if (!$this->pdo->chargeExists) {
                 return false;
             }
             return ['id' => '9', 'owner_id' => '42', 'property_id' => '7', 'lease_id' => '8',
-                'due_date' => '2026-03-01', 'amount_due' => '1000'];
+                'due_date' => $this->pdo->chargeDate, 'amount_due' => $this->pdo->chargeAmount,
+                'status' => $this->pdo->chargeStatus, 'paid_amount' => $this->pdo->chargePaid, 'paid_date' => null,
+                'income_record_id' => null, 'transaction_id' => null];
         }
         if (str_contains($this->sql, 'LAST_INSERT_ID()')) {
             return ['id' => (string) ++$this->pdo->lastId];

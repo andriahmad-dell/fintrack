@@ -25,6 +25,7 @@ final class MonthlyBudgetTest extends TestCase
                     'name' => 'Groceries',
                     'category' => 'Household',
                     'planned_amount' => '10000000000000000000',
+                    'status' => 'active',
                     'seed_source_key' => 'history:budget:31',
                     'seed_payload_hash' => str_repeat('a', 64),
                 ],
@@ -93,6 +94,7 @@ final class MonthlyBudgetTest extends TestCase
             'name' => 'Groceries',
             'category' => 'Household',
             'planned_amount' => $planned,
+            'status' => 'active',
             'seed_source_key' => null,
             'seed_payload_hash' => null,
         ];

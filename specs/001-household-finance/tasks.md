@@ -660,15 +660,15 @@ owned records consistently.
 **Independent Test**: Record a contribution, verify paid/remaining values, then
 correct and delete a record and verify report updates.
 
-- [ ] T109 [P] [US9] Unit-test contribution categories and estimate separation
+- [X] T109 [P] [US9] Unit-test contribution categories and estimate separation
   in `tests/unit/finance/ContributionTest.php`
-- [ ] T110 [P] [US9] Unit-test correction and deletion effects in
+- [X] T110 [P] [US9] Unit-test correction and deletion effects in
   `tests/unit/finance/RecordCorrectionTest.php`
-- [ ] T111 [P] [US9] Contract-test contribution, correction, and deletion
+- [X] T111 [P] [US9] Contract-test contribution, correction, and deletion
   endpoints in `tests/contract/ContributionContractTest.php`
-- [ ] T112 [P] [US9] Integration-test paid/remaining values and consistent
+- [X] T112 [P] [US9] Integration-test paid/remaining values and consistent
   report updates in `tests/integration/ContributionWorkflowTest.php`
-- [ ] T113 [US9] Implement `Contribution` constraints from data-model.md:
+- [X] T113 [US9] Implement `Contribution` constraints from data-model.md:
   `Contribution.id`, `Contribution.owner_id`, `Contribution.category`,
   `Contribution.amount`, `Contribution.date`,
   `Contribution.account_id`, `Contribution.transaction_id`,
@@ -676,15 +676,31 @@ correct and delete a record and verify report updates.
   `Contribution.notes` in
   `src/domain/finance/Contribution.php` and
   `src/persistence/migrations/008_contributions.sql`
-- [ ] T114 [US9] Implement contribution and estimate-reconciliation service in
+- [X] T114 [US9] Implement contribution and estimate-reconciliation service in
   `src/domain/finance/ContributionService.php`
-- [ ] T115 [US9] Implement correction/deletion audit service in
+- [X] T115 [US9] Implement correction/deletion audit service in
   `src/domain/finance/RecordCorrectionService.php`
-- [ ] T116 [US9] Implement contribution and record controller routes in
+  Goal archival commit and audit-failure rollback verified on guarded T013
+  (2 tests, 26 assertions).
+  T013 goal-correction commit/rollback and archive-versus-progress locking
+  verified (3 tests, 45 assertions); fresh guarded cleanup passed.
+  T015 contribution-audit correction/deletion commit and rollback and
+  independent-expense preservation verified (5 tests, 66 assertions);
+  guarded empty baseline and fresh-connection cleanup passed.
+  Guarded T016 `RecordAuditWorkflowTest::testMutationCommitsWithMinimalOwnerScopedAudit`
+  and `RecordAuditWorkflowTest::testAuditFailureRollsBackMutationAndHistory`
+  passed for all 21 income/component, bill, rental, budget, and account
+  datasets (42 tests, 543 assertions, no failures or skips); fresh guarded
+  cleanup passed.
+  T014 `ContributionWorkflowTest::testGoalProgressCorrectionsPreserveTheLedgerAndAuditHistory`
+  verified exact correction/deletion audit payloads (1 test, 15 assertions,
+  no failures or skips); fresh guarded cleanup passed. Prior T014 goal-progress
+  audit-failure rollback evidence remains valid.
+- [X] T116 [US9] Implement contribution and record controller routes in
   `src/http/controllers/ContributionController.php`
-- [ ] T117 [US9] Add contribution entry and estimate-versus-paid views in
+- [X] T117 [US9] Add contribution entry and estimate-versus-paid views in
   `src/http/views/contributions.php`
-- [ ] T118 [US9] Add contribution persistence and owner-scoped correction/
+- [X] T118 [US9] Add contribution persistence and owner-scoped correction/
   deletion in `src/persistence/ContributionRepository.php`
 
 **Checkpoint**: User Story 9 is independently functional and testable.
@@ -699,27 +715,27 @@ inputs, assumptions, formula, and prior payments.
 **Independent Test**: Configure salary/rental/custom rates and verify the
 estimate result and disclosure.
 
-- [ ] T119 [P] [US8] Unit-test configurable salary, rental, and custom rates in
+- [X] T119 [P] [US8] Unit-test configurable salary, rental, and custom rates in
   `tests/unit/zakat/ZakatSettingsTest.php`
-- [ ] T120 [P] [US8] Unit-test estimate formula and missing source/rate behavior
+- [X] T120 [P] [US8] Unit-test estimate formula and missing source/rate behavior
   in `tests/unit/zakat/ZakatEstimateTest.php`
-- [ ] T121 [P] [US8] Contract-test zakat settings and estimate endpoints in
+- [X] T121 [P] [US8] Contract-test zakat settings and estimate endpoints in
   `tests/contract/ZakatContractTest.php`
-- [ ] T122 [P] [US8] Integration-test estimate disclosure and prior-payment
+- [X] T122 [P] [US8] Integration-test estimate disclosure and prior-payment
   application in `tests/integration/ZakatWorkflowTest.php`
-- [ ] T123 [US8] Implement `ZakatEstimate` constraints from data-model.md:
+- [X] T123 [US8] Implement `ZakatEstimate` constraints from data-model.md:
   `ZakatEstimate.id`, `ZakatEstimate.owner_id`, `ZakatEstimate.period`,
   `ZakatEstimate.source_breakdown`,
   `ZakatEstimate.assumptions`, `ZakatEstimate.formula`,
   `ZakatEstimate.result`, `ZakatEstimate.status`, and
   `ZakatEstimate.prior_payments_applied` in
   `src/domain/zakat/ZakatEstimate.php` and
-  `src/persistence/migrations/009_zakat_estimates.sql`
-- [ ] T124 [US8] Implement configurable zakat settings and defaults in
+  `src/persistence/migrations/016_zakat_estimates.sql`
+- [X] T124 [US8] Implement configurable zakat settings and defaults in
   `src/domain/zakat/ZakatSettingsService.php`
-- [ ] T125 [US8] Implement estimate calculation and disclosure service in
+- [X] T125 [US8] Implement estimate calculation and disclosure service in
   `src/domain/zakat/ZakatEstimateService.php`
-- [ ] T126 [US8] Implement zakat controller routes and responsive views in
+- [X] T126 [US8] Implement zakat controller routes and responsive views in
   `src/http/controllers/ZakatController.php` and
   `src/http/views/zakat.php`
 

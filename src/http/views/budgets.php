@@ -27,12 +27,18 @@ $formatIdr = static function (string $amount): string {
 
     return 'Rp ' . ($negative ? '-' : '') . preg_replace('/\B(?=(\d{3})+(?!\d))/', '.', $digits);
 };
-$lineItems = $budget?->lineItems() ?? [[
+$lineItems = $budget === null ? [] : array_values(array_filter(
+    $budget->lineItems(),
+    static fn (array $item): bool => $item['status'] === 'active'
+));
+if ($lineItems === []) {
+    $lineItems = [[
     'id' => null,
     'name' => '',
     'category' => '',
     'planned_amount' => '',
-]];
+    ]];
+}
 $action = $budget === null ? '/budgets' : '/budgets/' . rawurlencode($budget->id);
 $method = $budget === null ? 'POST' : 'PUT';
 ?>
@@ -60,8 +66,19 @@ $method = $budget === null ? 'POST' : 'PUT';
         No budget is saved for <?= $escape($yearMonth) ?> yet. Add planned line items below.
     </p>
 <?php endif; ?>
+<?php if ($budget !== null): ?>
+    <p role="status">Budget status: <?= $escape($budget->status) ?></p>
+    <?php if ($budget->status !== 'archived'): ?>
+        <form action="/budgets/<?= $escape(rawurlencode($budget->id)) ?>/archive" method="post" data-budget-archive>
+            <input type="hidden" name="_csrf" value="<?= $escape($csrfToken) ?>">
+            <button class="button button-secondary" type="submit">Archive budget</button>
+            <p class="field-error" role="alert" data-budget-archive-error hidden></p>
+        </form>
+    <?php endif; ?>
+<?php endif; ?>
 
 <div class="content-grid budget-content-grid<?= $budget === null ? ' budget-entry-grid' : '' ?>">
+    <?php if ($budget === null || $budget->status !== 'archived'): ?>
     <section class="card" aria-labelledby="budget-form-heading">
         <h2 id="budget-form-heading"><?= $budget === null ? 'Create a monthly budget' : 'Edit planned amounts' ?></h2>
         <form
@@ -176,6 +193,7 @@ $method = $budget === null ? 'POST' : 'PUT';
             <p class="status-message" id="budget-status" role="status" aria-live="polite"></p>
         </form>
     </section>
+    <?php endif; ?>
 
     <?php if ($budget !== null): ?>
         <section class="card budget-review-card" aria-labelledby="budget-review-heading">
@@ -190,6 +208,7 @@ $method = $budget === null ? 'POST' : 'PUT';
                     <article class="budget-review-item">
                         <h3><?= $escape($lineItem['name']) ?></h3>
                         <p class="budget-category"><?= $escape($lineItem['category']) ?></p>
+                        <p>Status: <?= $escape($lineItem['status']) ?></p>
                         <dl class="summary-list">
                             <div>
                                 <dt>Planned</dt>
@@ -204,6 +223,13 @@ $method = $budget === null ? 'POST' : 'PUT';
                                 <dd><?= $escape($formatIdr($variance)) ?></dd>
                             </div>
                         </dl>
+                        <?php if ($budget->status !== 'archived' && $lineItem['status'] === 'active'): ?>
+                            <form action="/budgets/<?= $escape(rawurlencode($budget->id)) ?>/lines/<?= $escape(rawurlencode($lineItem['id'])) ?>/retire" method="post" data-budget-retire>
+                                <input type="hidden" name="_csrf" value="<?= $escape($csrfToken) ?>">
+                                <button class="button button-secondary" type="submit">Retire line</button>
+                                <p class="field-error" role="alert" data-budget-archive-error hidden></p>
+                            </form>
+                        <?php endif; ?>
                     </article>
                 <?php endforeach; ?>
             </div>

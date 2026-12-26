@@ -124,6 +124,33 @@ final class AccountContractTest extends TestCase
         self::assertFalse($txBody['transaction']['counts_as_expense']);
     }
 
+    public function testArchivedAccountRemainsVisibleButCannotBeChosenForNewMovements(): void
+    {
+        $service = $this->createMock(AccountService::class);
+        $archived = new Account('11', self::OWNER_ID, 'Old Bank', null, 'bank', null, '500', '2098-01-01', 'archived');
+        $service->method('buildOverview')->willReturn([
+            'accounts' => [
+                ['account' => $this->account(), 'live_balance' => '900000'],
+                ['account' => $archived, 'live_balance' => '500'],
+            ],
+            'snapshots_by_account' => [],
+            'transactions' => [],
+            'cash_flow' => [
+                'income_total' => '0', 'expense_total' => '0', 'transfer_total' => '0',
+                'card_payment_total' => '0', 'net_cash_flow' => '0',
+            ],
+        ]);
+        $response = $this->router($service)->dispatch('GET', '/accounts', $this->context([]));
+        self::assertSame(200, $response->status());
+        self::assertStringContainsString('Old Bank', $response->body());
+        self::assertStringContainsString('Rp 500', $response->body());
+        foreach (['snapshot-account-id', 'transaction-account-id', 'transaction-counter-account-id'] as $id) {
+            self::assertSame(1, preg_match('/<select[^>]*id="' . $id . '"[^>]*>(.*?)<\\/select>/s', $response->body(), $match));
+            self::assertStringContainsString('value="10"', $match[1]);
+            self::assertStringNotContainsString('value="11"', $match[1]);
+        }
+    }
+
     public function testErrorsAuthCsrfAndCrossOwnerResponses(): void
     {
         $service = $this->createMock(AccountService::class);

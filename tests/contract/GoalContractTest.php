@@ -24,7 +24,7 @@ final class GoalContractTest extends TestCase
         $repository->expects(self::once())->method('addEntry')->with('42', '7', '2026-01-01', '200', '5')
             ->willReturn(new GoalProgressEntry('1', '42', '7', '2026-01-01', '200', '5'));
         $repository->expects(self::once())->method('update')->with('42', '7', 'Updated', '1200', '2027-01-01')
-            ->willReturn(new Goal('7', '42', 'Updated', '1200', '2027-01-01', 'archived'));
+            ->willReturn(new Goal('7', '42', 'Updated', '1200', '2027-01-01', 'active'));
         $repository->expects(self::once())->method('archive')->with('42', '7')
             ->willReturn(new Goal('7', '42', 'Updated', '1200', '2027-01-01', 'archived'));
         $router = $this->router($repository);
@@ -80,11 +80,27 @@ final class GoalContractTest extends TestCase
         self::assertSame(404, $this->router($repository)->dispatch('POST', '/goals/99/archive', $this->context([]))->status());
     }
 
+    public function testArchivedGoalRejectsNewProgressAndEdits(): void
+    {
+        $repository = $this->createMock(GoalRepository::class);
+        $repository->method('update')->willThrowException(new HttpException(409, 'Archived goals cannot be edited or receive new progress.'));
+        $repository->method('addEntry')->willThrowException(new HttpException(409, 'Archived goals cannot be edited or receive new progress.'));
+        $router = $this->router($repository);
+        self::assertSame(409, $router->dispatch('PATCH', '/goals/7', $this->context([
+            'name' => 'Goal', 'target_amount' => '100', 'target_date' => '2027-01-01',
+        ]))->status());
+        self::assertSame(409, $router->dispatch('POST', '/goals/7/progress-entries', $this->context([
+            'date' => '2026-01-01', 'amount' => '10',
+        ]))->status());
+    }
+
     public function testPageSeparatesArchivedGoalsAndEscapesUserContent(): void
     {
         $repository = $this->createMock(GoalRepository::class);
         $repository->expects(self::once())->method('findAllByOwner')->with('42')->willReturn([
-            new Goal('7', '42', '<script>Goal</script>', '1000', '2027-01-01', 'active'),
+            new Goal('7', '42', '<script>Goal</script>', '1000', '2027-01-01', 'active', [
+                new GoalProgressEntry('1', '42', '7', '2026-01-01', '200', '5'),
+            ]),
             new Goal('8', '42', 'Old goal', '500', '2027-01-01', 'archived'),
         ]);
         $response = $this->router($repository)->dispatch('GET', '/goals', $this->context([]));
@@ -93,7 +109,12 @@ final class GoalContractTest extends TestCase
         self::assertStringNotContainsString('<script>Goal</script>', $response->body());
         self::assertStringContainsString('Archived goals', $response->body());
         self::assertStringContainsString('Old goal', $response->body());
+        self::assertStringNotContainsString('action="/goals/8/progress-entries"', $response->body());
+        self::assertStringNotContainsString('action="/goals/8" method="post"', $response->body());
         self::assertStringContainsString('data-goal-form', $response->body());
+        self::assertStringContainsString('/records/1?record_type=goal_progress_entry', $response->body());
+        self::assertStringContainsString('Correct progress entry', $response->body());
+        self::assertStringContainsString('Delete progress entry', $response->body());
     }
 
     private function router(GoalRepository $repository): Router

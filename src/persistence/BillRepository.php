@@ -24,7 +24,10 @@ final class BillRepository
         $startDate = $month . '-01';
         $endDate = (new \DateTimeImmutable($startDate))->modify('last day of this month')->format('Y-m-d');
         $rows = $this->database->fetchAll(
-            'SELECT b.*, t.notes AS settlement_notes '
+            'SELECT b.*, t.notes AS settlement_notes, '
+            . "(b.status IN ('scheduled', 'unpaid') AND b.transaction_id IS NULL AND b.paid_date IS NULL "
+            . 'AND b.actual_amount IS NULL AND NOT EXISTS (SELECT 1 FROM rental_costs rc '
+            . 'WHERE rc.owner_id = b.owner_id AND rc.bill_id = b.id)) AS changeable '
             . 'FROM bills AS b '
             . 'LEFT JOIN transactions AS t '
             . 'ON t.owner_id = b.owner_id AND t.id = b.transaction_id '
@@ -55,6 +58,61 @@ final class BillRepository
         );
 
         return $row === null ? null : $this->hydrateBill($row);
+    }
+
+    /** @param array{name: string, category: string, due_date: string, notes: ?string} $values */
+    public function correctOccurrence(string $ownerId, string $billId, array $values): Bill
+    {
+        return $this->mutateOccurrence($ownerId, $billId, $values);
+    }
+
+    public function cancelOccurrence(string $ownerId, string $billId): Bill
+    {
+        return $this->mutateOccurrence($ownerId, $billId, null);
+    }
+
+    /** @param array{name: string, category: string, due_date: string, notes: ?string}|null $values */
+    private function mutateOccurrence(string $ownerId, string $billId, ?array $values): Bill
+    {
+        return $this->database->transaction(function (Database $database) use ($ownerId, $billId, $values): Bill {
+            $parameters = ['owner_id' => $ownerId, 'bill_id' => $billId];
+            $row = $database->fetchOne(
+                'SELECT *, NULL AS settlement_notes FROM bills WHERE owner_id = :owner_id AND id = :bill_id FOR UPDATE',
+                $parameters
+            );
+            if ($row === null) {
+                throw new HttpException(404, 'The bill was not found.');
+            }
+            if (!in_array($row['status'], ['scheduled', 'unpaid'], true)
+                || $row['transaction_id'] !== null || $row['paid_date'] !== null || $row['actual_amount'] !== null) {
+                throw new BillConflictException('status', 'Only an unlinked unpaid bill can be changed.');
+            }
+            if ($database->fetchOne(
+                'SELECT id FROM rental_costs WHERE owner_id = :owner_id AND bill_id = :bill_id FOR UPDATE',
+                $parameters
+            ) !== null) {
+                throw new BillConflictException('status', 'A bill linked to a rental cost cannot be changed.');
+            }
+            $before = ['status' => (string) $row['status'], 'due_date' => (string) $row['due_date']];
+            if ($values === null) {
+                $database->execute(
+                    'UPDATE bills SET status = :status WHERE owner_id = :owner_id AND id = :bill_id',
+                    $parameters + ['status' => 'cancelled']
+                );
+                $after = ['status' => 'cancelled', 'due_date' => (string) $row['due_date']];
+            } else {
+                $status = $values['due_date'] > date('Y-m-d') ? 'scheduled' : 'unpaid';
+                $database->execute(
+                    'UPDATE bills SET name = :name, category = :category, due_date = :due_date, '
+                    . 'notes = :notes, status = :status WHERE owner_id = :owner_id AND id = :bill_id',
+                    $parameters + $values + ['status' => $status]
+                );
+                $after = ['status' => $status, 'due_date' => $values['due_date']];
+            }
+            RecordChangeAudit::append($database, $ownerId, 'bill', $billId, $values === null ? 'cancelled' : 'corrected', $before, $after);
+            return $this->findByOwnerAndId($ownerId, $billId)
+                ?? throw new RuntimeException('The changed bill could not be loaded.');
+        });
     }
 
     /**
@@ -180,8 +238,8 @@ final class BillRepository
                 $billStatus = $expectedDueDate > date('Y-m-d') ? 'scheduled' : 'unpaid';
                 $database->execute(
                     'INSERT INTO bills '
-                    . '(owner_id, series_id, name, category, recurrence, status, due_date, notes) '
-                    . 'VALUES (:owner_id, :series_id, :name, :category, :recurrence, :status, :due_date, :notes)',
+                    . '(owner_id, series_id, name, category, recurrence, status, due_date, original_due_date, notes) '
+                    . 'VALUES (:owner_id, :series_id, :name, :category, :recurrence, :status, :due_date, :original_due_date, :notes)',
                     [
                         'owner_id' => $ownerId,
                         'series_id' => $series->id,
@@ -190,6 +248,7 @@ final class BillRepository
                         'recurrence' => $series->recurrence,
                         'status' => $billStatus,
                         'due_date' => $expectedDueDate,
+                        'original_due_date' => $expectedDueDate,
                         'notes' => $series->notes,
                     ]
                 );
@@ -329,13 +388,16 @@ final class BillRepository
                 if ($bill->status === 'paid') {
                     throw new BillConflictException('status', 'This bill has already been settled.');
                 }
+                if ($bill->status === 'cancelled') {
+                    throw new BillConflictException('status', 'A cancelled bill cannot be settled.');
+                }
 
                 $accountId = $settlement['payment_account_id'];
 
                 if ($accountId !== null) {
                     $account = $database->fetchOne(
-                        'SELECT id FROM accounts WHERE owner_id = :owner_id AND id = :account_id',
-                        ['owner_id' => $ownerId, 'account_id' => $accountId]
+                        'SELECT id FROM accounts WHERE owner_id = :owner_id AND id = :account_id AND status = :active_status FOR UPDATE',
+                        ['owner_id' => $ownerId, 'account_id' => $accountId, 'active_status' => 'active']
                     );
 
                     if ($account === null) {
@@ -473,7 +535,8 @@ final class BillRepository
             $row['payment_method'] === null ? null : (string) $row['payment_method'],
             $row['transaction_id'] === null ? null : (string) $row['transaction_id'],
             $row['notes'] === null ? null : (string) $row['notes'],
-            $row['settlement_notes'] === null ? null : (string) $row['settlement_notes']
+            $row['settlement_notes'] === null ? null : (string) $row['settlement_notes'],
+            (bool) ($row['changeable'] ?? false)
         );
     }
 

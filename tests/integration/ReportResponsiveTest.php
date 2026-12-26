@@ -49,6 +49,7 @@ final class ReportResponsiveTest extends TestCase
                     'category_spending' => [
                         ['category' => 'Household costs', 'amount' => '300000', 'count' => 2],
                     ],
+                    'contributions' => ['amount' => '0', 'count' => 0, 'basis' => 'contribution_date', 'categories' => []],
                     'snapshots' => [
                         'basis' => 'snapshot_date',
                         'count' => 1,

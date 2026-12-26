@@ -85,6 +85,29 @@ class BudgetService
         return $updated;
     }
 
+    public function archive(string $ownerId, string $budgetId): MonthlyBudget
+    {
+        $this->assertOwnerId($ownerId);
+        $this->assertId($budgetId, 'id');
+        $budget = $this->repository->archive($ownerId, $budgetId);
+        if ($budget === null) {
+            throw new HttpException(404, 'The budget was not found.');
+        }
+        return $budget;
+    }
+
+    public function retireLine(string $ownerId, string $budgetId, string $lineId): MonthlyBudget
+    {
+        $this->assertOwnerId($ownerId);
+        $this->assertId($budgetId, 'id');
+        $this->assertId($lineId, 'line_id');
+        $budget = $this->repository->retireLine($ownerId, $budgetId, $lineId);
+        if ($budget === null) {
+            throw new HttpException(404, 'The budget was not found.');
+        }
+        return $budget;
+    }
+
     /**
      * @param mixed $value
      * @return list<array{id?: string, name: string, category: string, planned_amount: string}>

@@ -25,6 +25,8 @@ final class SalaryController
     {
         $router->get('/salary', fn (array $parameters, array $context): Response => $this->show($context));
         $router->post('/income', fn (array $parameters, array $context): Response => $this->create($context));
+        $router->put('/income/{id}', fn (array $p, array $c): Response => $this->correct($p['id'], $c));
+        $router->post('/income/{id}/void', fn (array $p, array $c): Response => $this->void($p['id'], $c));
         $router->post(
             '/income/{id}/components',
             fn (array $parameters, array $context): Response => $this->addComponent($parameters['id'], $context)
@@ -79,6 +81,31 @@ final class SalaryController
     /**
      * @param array<string, mixed> $context
      */
+    private function correct(string $incomeId, array $context): Response
+    {
+        try {
+            $income = $this->service->correct($this->ownerId($context), $incomeId, $this->requestBody($context));
+            return Response::json(['income' => $income->toArray()]);
+        } catch (SalaryValidationException $exception) {
+            return $this->validationResponse($exception);
+        }
+    }
+
+    /** @param array<string, mixed> $context */
+    private function void(string $incomeId, array $context): Response
+    {
+        if ($this->requestBody($context) !== []) {
+            throw new HttpException(422, 'The void request must not contain fields.');
+        }
+        try {
+            $income = $this->service->void($this->ownerId($context), $incomeId);
+            return Response::json(['income' => $income->toArray()]);
+        } catch (SalaryValidationException $exception) {
+            return $this->validationResponse($exception);
+        }
+    }
+
+    /** @param array<string, mixed> $context */
     private function addComponent(string $incomeId, array $context): Response
     {
         try {
