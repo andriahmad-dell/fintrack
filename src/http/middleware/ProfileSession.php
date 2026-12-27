@@ -10,10 +10,20 @@ class ProfileSession
 {
     public function signIn(string $owner, string $version): void
     {
-        if (session_status() !== PHP_SESSION_ACTIVE || !session_regenerate_id(true)) {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
             throw new RuntimeException('The authenticated session could not be established.');
         }
-        $_SESSION = ['user_id' => $owner, 'session_version' => $version];
+        $csrfToken = $_SESSION['csrf_token'] ?? null;
+        if (!session_regenerate_id(true)) {
+            throw new RuntimeException('The authenticated session could not be established.');
+        }
+        $_SESSION = [
+            'user_id' => $owner,
+            'session_version' => $version,
+        ];
+        if (is_string($csrfToken) && preg_match('/\A[a-f0-9]{64}\z/', $csrfToken) === 1) {
+            $_SESSION['csrf_token'] = $csrfToken;
+        }
     }
 
     public function invalidate(): void

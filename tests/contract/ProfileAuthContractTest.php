@@ -11,9 +11,25 @@ use FinTrack\Http\Middleware\ProfileSession;
 use FinTrack\Http\Router;
 use FinTrack\Persistence\ProfileRepository;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 final class ProfileAuthContractTest extends TestCase
 {
+    #[RunInSeparateProcess]
+    public function testSignInPreservesCsrfAndAddsIdentityToTheSession(): void
+    {
+        session_save_path(sys_get_temp_dir());
+        session_id(bin2hex(random_bytes(16)));
+        self::assertTrue(session_start());
+        $_SESSION = ['csrf_token' => str_repeat('a', 64)];
+        (new ProfileSession())->signIn('42', '7');
+        self::assertSame('42', $_SESSION['user_id']);
+        self::assertSame('7', $_SESSION['session_version']);
+        self::assertSame(str_repeat('a', 64), $_SESSION['csrf_token']);
+        $_SESSION = [];
+        session_destroy();
+    }
+
     public function testLoginRequiresCsrfAndNeverReturnsThePasswordOrHash(): void
     {
         $hash = PasswordService::hashNewPassword('synthetic passphrase', 'synthetic passphrase');

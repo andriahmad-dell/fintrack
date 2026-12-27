@@ -920,6 +920,19 @@ time below the 10-minute gate.
 overflow, shared CSS loaded, and keyboard reachability confirmed. No database
 or fixture writes were used.
 
+**T145 closeout verification**: `MonthlyReviewEndToEndTest::testEnterReloadAndPersistMonthlyReviewExactTotals`
+passed through real app controllers/routes on isolated
+`127.0.0.1:3306 / fintrack_t021_closeout_test`: 1 test, 14 assertions.
+The May 2026 reload returned income Rp 5.000, actual spending Rp 300,
+planned Rp 1.000, actual budget Rp 300, variance Rp 700, and no duplicate
+report totals. T021 teardown and a fresh guarded baseline passed.
+
+**T147 closeout verification**: The real signed-in app was measured on
+`127.0.0.2:18176` with isolated T021 fixtures at 375x812 and 1366x768:
+dashboard, accounts, payslip, consumption, house/apartment rental, and salary
+views. 12 viewport/page combinations passed 4/4 checks (48/48): no horizontal
+overflow, CSS loaded, controls named, and visible keyboard focus reached.
+
 **T154 verification**: The approved isolated loopback target
 `127.0.0.1:3306 / fintrack_t020_seed_test` was used with DML-only
 `fintrack_t020_test`. `testSyntheticSeedDashboardOwnerIsolationAndPositiveControl`
