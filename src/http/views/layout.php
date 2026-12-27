@@ -27,6 +27,7 @@ $navigationItems = [
     'goals' => ['label' => 'Goals', 'href' => '/goals'],
     'zakat' => ['label' => 'Zakat estimate', 'href' => '/zakat'],
     'contributions' => ['label' => 'Giving', 'href' => '/contributions'],
+    'profile' => ['label' => 'Profile', 'href' => '/profile'],
 ];
 
 if (!array_key_exists($currentPage, $navigationItems)) {

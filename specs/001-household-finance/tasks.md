@@ -751,20 +751,20 @@ authenticated, validated flows.
 **Independent Test**: Change/remove a photo and change a password with valid
 and invalid inputs, verifying authorization and secure file handling.
 
-- [ ] T127 [P] [US11] Unit-test profile-photo validation for JPEG, PNG, and
+- [X] T127 [P] [US11] Unit-test profile-photo validation for JPEG, PNG, and
   WebP up to 5 MiB, rejection of other/unsafe files, and removal behavior in
   `tests/unit/profile/ProfilePhotoTest.php`
-- [ ] T128 [P] [US11] Unit-test the 12-character minimum, absence of
+- [X] T128 [P] [US11] Unit-test the 12-character minimum, absence of
   composition rules, password confirmation, current-password re-authentication,
   and password-change validation in
   `tests/unit/profile/PasswordChangeTest.php`
-- [ ] T129 [P] [US11] Contract-test profile, photo, and password endpoints in
+- [X] T129 [P] [US11] Contract-test profile, photo, and password endpoints in
   `tests/contract/ProfileContractTest.php`
-- [ ] T130 [P] [US11] Integration-test secure photo/password workflows,
+- [X] T130 [P] [US11] Integration-test secure photo/password workflows,
   invalidation of all sessions including the current session after a successful
   password change, and cross-user denial in
   `tests/integration/ProfileWorkflowTest.php`
-- [ ] T131 [US11] Implement `UserProfile` constraints from
+- [X] T131 [US11] Implement `UserProfile` constraints from
   `specs/001-household-finance/data-model.md`:
   `UserProfile.id`, `UserProfile.owner_id`, `UserProfile.display_name`,
   `UserProfile.photo_reference`,
@@ -772,7 +772,7 @@ and invalid inputs, verifying authorization and secure file handling.
   `UserProfile.password_updated_at` in
   `src/domain/profile/UserProfile.php` and
   `src/persistence/migrations/002_profiles.sql`
-- [ ] T132 [US11] Implement `ProfilePhoto` constraints from
+- [X] T132 [US11] Implement `ProfilePhoto` constraints from
   `specs/001-household-finance/data-model.md`:
   `ProfilePhoto.id`, `ProfilePhoto.owner_id`, `ProfilePhoto.storage_key`,
   `ProfilePhoto.mime_type`,
@@ -780,18 +780,27 @@ and invalid inputs, verifying authorization and secure file handling.
   `ProfilePhoto.checksum`, and
   `ProfilePhoto.status` in `src/domain/profile/ProfilePhoto.php` and
   `src/persistence/migrations/002_profiles.sql`
-- [ ] T133 [US11] Implement private profile-photo validation for JPEG, PNG,
+- [X] T133 [US11] Implement private profile-photo validation for JPEG, PNG,
   and WebP up to 5 MiB, storage, replacement, and removal in
   `src/domain/profile/ProfileService.php`
-- [ ] T134 [US11] Implement current-password re-authentication, matching
+- [X] T134 [US11] Implement current-password re-authentication, matching
   confirmation, a 12-character minimum with no composition rules, and
   invalidation of all sessions after password change in
   `src/domain/profile/PasswordService.php`
-- [ ] T135 [US11] Implement owner-scoped profile, photo, and password routes
+- [X] T135 [US11] Implement owner-scoped profile, photo, and password routes
   that enforce approved file and password rules in
   `src/http/controllers/ProfileController.php`
-- [ ] T136 [US11] Add responsive profile photo/password views in
+- [X] T136 [US11] Add responsive profile photo/password views in
   `src/http/views/profile.php`
+
+**T130 verification**: Loopback MySQL target `fintrack_t017_zakat_test` was
+not used. The approved isolated target was
+`127.0.0.1:3306 / fintrack_t018_profile_test` using the DML-only
+`fintrack_t018_test` account. `testPhotoLifecyclePreservesOwnersAndRejectedReplacement`
+and `testPasswordProvisionAndChangeInvalidateCurrentAndOtherSessions` passed
+together: 2 tests, 28 assertions, no failures or skips. Strict preflight,
+fresh-connection empty-baseline verification, tracked private-storage cleanup,
+and teardown cleanup passed.
 
 **Checkpoint**: User Story 11 is independently functional and testable.
 

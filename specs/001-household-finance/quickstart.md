@@ -15,6 +15,16 @@
   non-80 port; do not change Laragon's shared Apache settings, JEDA, or its
   database.
 - Local and production configuration are separate.
+- Profile photos require PHP's `fileinfo`, GD, and `zlib` extensions and a configured
+  private `FINTRACK_PROFILE_PHOTO_DIRECTORY` outside the web root. On Windows,
+  verify its ACL restricts access to the application identity before setting
+  `FINTRACK_PROFILE_PHOTO_ACL_VERIFIED=1`. Keep PHP upload limits at least
+  5 MiB and the POST limit larger than the upload limit. Set a finite PHP
+  `memory_limit`; image dimensions are checked against processing capacity.
+  Photos are re-encoded and may be compressed to fit private storage.
+- The initial password for an existing user is provisioned interactively with
+  `scripts\provision-profile.ps1`; the command refuses to overwrite an existing
+  hash. Never pass a password as a command argument or configuration value.
 - PHPUnit 11.5 is selected as a development-only test runner and is compatible
   with local PHP 8.3.36. Hostinger PHP compatibility remains unverified; do not
   rely on this dependency in production until that runtime is confirmed.

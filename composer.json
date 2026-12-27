@@ -4,8 +4,11 @@
   "type": "project",
   "require": {
     "php": "^8.3",
+    "ext-fileinfo": "*",
+    "ext-gd": "*",
     "ext-pdo": "*",
     "ext-pdo_mysql": "*",
+    "ext-zlib": "*",
     "smalot/pdfparser": "^2.15"
   },
   "require-dev": {

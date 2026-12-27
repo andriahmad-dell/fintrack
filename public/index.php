@@ -15,21 +15,30 @@ use FinTrack\Domain\Payslips\LocalPayslipDocumentExtractor;
 use FinTrack\Domain\Payslips\PayslipExtractionService;
 use FinTrack\Domain\Payslips\PayslipFileService;
 use FinTrack\Domain\Payslips\PayslipReviewService;
+use FinTrack\Domain\Profile\AuthenticationService;
+use FinTrack\Domain\Profile\PasswordService;
+use FinTrack\Domain\Profile\ProfileImageValidator;
+use FinTrack\Domain\Profile\ProfilePhotoStorage;
+use FinTrack\Domain\Profile\ProfileService;
 use FinTrack\Domain\Reports\ReportService;
 use FinTrack\Domain\Rentals\RentalService;
 use FinTrack\Domain\Zakat\ZakatWorkflowService;
 use FinTrack\Http\Controllers\AccountController;
+use FinTrack\Http\Controllers\AuthController;
 use FinTrack\Http\Controllers\BillController;
 use FinTrack\Http\Controllers\BudgetController;
 use FinTrack\Http\Controllers\ContributionController;
 use FinTrack\Http\Controllers\GoalController;
 use FinTrack\Http\Controllers\OtherIncomeController;
 use FinTrack\Http\Controllers\PayslipController;
+use FinTrack\Http\Controllers\ProfileController;
 use FinTrack\Http\Controllers\ReportController;
 use FinTrack\Http\Controllers\RentalController;
 use FinTrack\Http\Controllers\SalaryController;
 use FinTrack\Http\Controllers\ZakatController;
 use FinTrack\Http\Middleware\AuthMiddleware;
+use FinTrack\Http\Middleware\ProfileAccess;
+use FinTrack\Http\Middleware\ProfileSession;
 use FinTrack\Http\Middleware\SecurityMiddleware;
 use FinTrack\Http\Router;
 use FinTrack\Persistence\AccountRepository;
@@ -41,6 +50,7 @@ use FinTrack\Persistence\GoalRepository;
 use FinTrack\Persistence\IncomeSourceRepository;
 use FinTrack\Persistence\OtherIncomeRepository;
 use FinTrack\Persistence\PayslipReviewRepository;
+use FinTrack\Persistence\ProfileRepository;
 use FinTrack\Persistence\ReportRepository;
 use FinTrack\Persistence\RentalRepository;
 use FinTrack\Persistence\SalaryRepository;
@@ -57,7 +67,6 @@ $securityMiddleware = new SecurityMiddleware();
 
 try {
     $authMiddleware->startSession();
-    $authMiddleware->requireAuthenticatedUser($_SESSION);
     $csrfToken = $securityMiddleware->csrfToken($_SESSION);
     $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
@@ -85,6 +94,24 @@ try {
     $databaseConfig = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
         . 'config' . DIRECTORY_SEPARATOR . 'database.php';
     $database = Database::connect($databaseConfig);
+    $profileRepository = new ProfileRepository($database);
+    $authentication = new AuthenticationService($profileRepository);
+    $profileSession = new ProfileSession();
+    $requestTarget = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    (new ProfileAccess($authMiddleware, $authentication))->authorize($requestTarget, $_SESSION);
+    $profileConfig = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
+        . 'config' . DIRECTORY_SEPARATOR . 'profile.php';
+    $profileService = new ProfileService(
+        $profileRepository,
+        new ProfileImageValidator(),
+        new ProfilePhotoStorage($profileConfig['storage_root'], dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public', $profileConfig['storage_enabled'])
+    );
+    $profileController = new ProfileController(
+        $profileService,
+        new PasswordService($profileRepository),
+        $authMiddleware,
+        $profileSession
+    );
     $repository = new BudgetRepository($database);
     $service = new BudgetService($repository);
     $controller = new BudgetController($service, $authMiddleware);
@@ -143,6 +170,8 @@ try {
         $authMiddleware
     );
     $router = new Router($errorHandler, $securityMiddleware);
+    (new AuthController($authentication, $profileSession))->registerRoutes($router);
+    $profileController->registerRoutes($router);
     $controller->registerRoutes($router);
     $billController->registerRoutes($router);
     $salaryController->registerRoutes($router);
@@ -156,7 +185,7 @@ try {
     $payslipController->registerRoutes($router);
     $response = $router->dispatch(
         $method,
-        (string) ($_SERVER['REQUEST_URI'] ?? '/'),
+        $requestTarget,
         [
             'session' => $_SESSION,
             'csrf_token' => $csrfToken,
