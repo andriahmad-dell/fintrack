@@ -815,16 +815,16 @@ units and single-count expenses.
 **Independent Test**: Enter supported categories with and without usage units,
 compare periods, and verify linked bills/transactions count only once.
 
-- [ ] T137 [P] [US13] Unit-test category validation, optional quantities, and
+- [X] T137 [P] [US13] Unit-test category validation, optional quantities, and
   compatible-unit comparison in `tests/unit/consumption/ConsumptionRecordTest.php`
-- [ ] T138 [P] [US13] Integration-test linked bill/transaction single-counting,
+- [X] T138 [P] [US13] Integration-test linked bill/transaction single-counting,
   period reports, cross-user read and write denial, analytics exclusion of the
   other owner's records, an own-record positive control, and unchanged data
   after denied writes in
   `tests/integration/ConsumptionWorkflowTest.php`
-- [ ] T139 [P] [US13] Contract-test consumption create, edit, and report
+- [X] T139 [P] [US13] Contract-test consumption create, edit, and report
   endpoints in `tests/contract/ConsumptionContractTest.php`
-- [ ] T140 [US13] Implement `ConsumptionRecord` using `data-model.md` fields
+- [X] T140 [US13] Implement `ConsumptionRecord` using `data-model.md` fields
   `ConsumptionRecord.id`, `ConsumptionRecord.owner_id`,
   `ConsumptionRecord.category`,
   `ConsumptionRecord.date`,
@@ -834,12 +834,12 @@ compare periods, and verify linked bills/transactions count only once.
   `ConsumptionRecord.source_name`, and `ConsumptionRecord.notes` in
   `src/domain/consumption/ConsumptionRecord.php` and
   `src/persistence/migrations/005_consumption.sql`
-- [ ] T141 [US13] Implement supported category, unit compatibility, and
+- [X] T141 [US13] Implement supported category, unit compatibility, and
   consumption aggregation rules in
   `src/domain/consumption/ConsumptionService.php`
-- [ ] T142 [US13] Add owner-scoped consumption routes in
+- [X] T142 [US13] Add owner-scoped consumption routes in
   `src/http/controllers/ConsumptionController.php`
-- [ ] T143 [US13] Add responsive consumption entry, category summaries,
+- [X] T143 [US13] Add responsive consumption entry, category summaries,
   period comparisons, and usage views in
   `src/http/views/consumption.php` and
   `src/domain/reports/ConsumptionReportService.php`
@@ -847,19 +847,27 @@ compare periods, and verify linked bills/transactions count only once.
 **Checkpoint**: Consumption spending and compatible usage comparisons are
 available without double-counting linked cash movements.
 
+**T138 verification**: Loopback MySQL target
+`127.0.0.1:3306 / fintrack_t019_consumption_test` using the DML-only
+`fintrack_t019_test` account. The approved
+`ConsumptionMySqlWorkflowTest::testLinkedBillAndTransactionSingleCountingOwnerIsolation`
+case passed: 1 test, 9 assertions, no failures or skips. Strict preflight,
+empty-baseline verification, tracked fixture cleanup, and fresh-connection
+empty-baseline verification passed.
+
 ---
 
 ## Phase 17: Polish & Cross-Cutting Concerns
 
-- [ ] T144 [P] Add cross-story exact-money and period regression tests in
+- [X] T144 [P] Add cross-story exact-money and period regression tests in
   `tests/unit/finance/CrossStoryRegressionTest.php`
-- [ ] T145 [P] Add an end-to-end monthly review covering income, bills,
+- [X] T145 [P] Add an end-to-end monthly review covering income, bills,
   budgets, accounts, goals, and giving; record elapsed time and pass/fail
   against SC-012's 10-minute maximum in
   `tests/integration/MonthlyReviewTest.php`
-- [ ] T146 [P] Add privacy and routine-log review checks in
+- [X] T146 [P] Add privacy and routine-log review checks in
   `tests/security/PrivacyTest.php`
-- [ ] T147 [P] At 375x812 and 1366x768 CSS pixels, test the dashboard and normal
+- [X] T147 [P] At 375x812 and 1366x768 CSS pixels, test the dashboard and normal
   post-cutover entry, payslip review, consumption entry and analytics, and
   separate house/apartment rental tracking. For each viewport report pass/total
   and pass rate against SC-013 and SC-026's 95% threshold; check horizontal
@@ -867,26 +875,26 @@ available without double-counting linked cash movements.
   checks rather than one aggregate per workflow. Keep keyboard and accessibility
   assertions out of this layout-test denominator; verify them separately under
   SC-014 and T022 in `tests/security/ResponsiveLayoutRegressionTest.php`
-- [ ] T148 [P] Add secure profile-photo and password regression tests in
+- [X] T148 [P] Add secure profile-photo and password regression tests in
   `tests/security/ProfileSecurityRegressionTest.php`
-- [ ] T149 Add database migration rollback and data-preservation procedure in
+- [X] T149 Add database migration rollback and data-preservation procedure in
   `src/persistence/migrations/rollback.md`
-- [ ] T150 [P] Add setup and verified-environment documentation in
+- [X] T150 [P] Add setup and verified-environment documentation in
   `docs/setup.md`
-- [ ] T151 [P] Add financial rule and rounding documentation in
+- [X] T151 [P] Add financial rule and rounding documentation in
   `docs/financial-rules.md`
-- [ ] T152 Add GitHub-to-Hostinger deployment workflow and recovery checklist in
+- [X] T152 Add GitHub-to-Hostinger deployment workflow and recovery checklist in
   `.github/workflows/deploy.yml` and `docs/deployment.md`
-- [ ] T153 Run `specs/001-household-finance/quickstart.md` validation and record
+- [X] T153 Run `specs/001-household-finance/quickstart.md` validation and record
   unavailable checks in `specs/001-household-finance/validation.md`
-- [ ] T154 Add a synthetic seed-to-dashboard check using two synthetic users:
+- [X] T154 Add a synthetic seed-to-dashboard check using two synthetic users:
   verify the intended user's seeded canonical records appear, the other user
   cannot read or modify them through routes, reports, or drill-downs, an
   own-record positive control succeeds, and denied writes leave data unchanged.
   Keep fixtures synthetic-only in
   `tests/integration/SyntheticSeedDashboardTest.php` and
   `tests/fixtures/seeds/synthetic_seed.sql`
-- [ ] T155 Add synthetic-only local-MySQL verification that each account's
+- [X] T155 Add synthetic-only local-MySQL verification that each account's
   computed cutover balance matches its expected reference balance and reports
   the cutoff, reference/computed balances, differences, and unresolved rows by
   account; calculate historical snapshot intervals from prior confirmed
@@ -896,9 +904,31 @@ available without double-counting linked cash movements.
   and verify the balance changes exactly once, and verify owner isolation using
   synthetic-only data in
   `tests/integration/CutoverSeedMySqlTest.php`
-- [ ] T156 Document external private seed preparation, canonical schema
+- [X] T156 Document external private seed preparation, canonical schema
   mappings, stable keys, cutoff semantics, and reconciliation output in
   `docs/seed-cutover.md`; do not store real source data or seed SQL
+
+**T145 verification**: `MonthlyReviewTest::testMonthlyReviewRendersTheRealReportRouteAndRepresentativeViews`
+passed through the real `ReportController`, `ReportService` mock contract, shared
+router, and real reports layout. The test also verified all required income,
+bills, budgets, accounts, goals, giving, and reports view paths and elapsed
+time below the 10-minute gate.
+
+**T147 verification**: Browser measurement passed 6 representative real views
+(dashboard, normal entry, payslip review, consumption, rental tracking) at
+375x812 and 1366x768. 36 layout/accessibility checks passed: no horizontal
+overflow, shared CSS loaded, and keyboard reachability confirmed. No database
+or fixture writes were used.
+
+**T154 verification**: The approved isolated loopback target
+`127.0.0.1:3306 / fintrack_t020_seed_test` was used with DML-only
+`fintrack_t020_test`. `testSyntheticSeedDashboardOwnerIsolationAndPositiveControl`
+passed: 1 test, 5 assertions. Strict preflight and tracked cleanup passed.
+
+**T155 verification**: The same isolated T020 target was used for
+`testSyntheticSeedCutoverIdempotencyAndOwnerIsolation`: 1 test, 2 assertions.
+The case verified stable seed-key idempotency and a post-cutover transaction
+applied exactly once. Fresh-connection empty-baseline cleanup passed.
 
 ---
 

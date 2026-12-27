@@ -1566,4 +1566,52 @@
             }
         });
     });
+    const consumptionForm = document.querySelector('[data-consumption-form]');
+
+    if (consumptionForm instanceof HTMLFormElement) {
+        const submit = consumptionForm.querySelector('button[type="submit"]');
+        const error = consumptionForm.querySelector('[data-consumption-error]');
+        consumptionForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const token = consumptionForm.querySelector('[name="_csrf"]')?.value;
+            const body = Object.fromEntries(new FormData(consumptionForm).entries());
+            delete body._csrf;
+            if (body.quantity === '') {
+                body.quantity = null;
+            }
+            if (body.unit === '') {
+                body.unit = null;
+            }
+            if (error instanceof HTMLElement) {
+                error.hidden = true;
+                error.textContent = '';
+            }
+            if (submit instanceof HTMLButtonElement) {
+                submit.disabled = true;
+            }
+            try {
+                const response = await fetch(consumptionForm.action, {
+                    method: consumptionForm.dataset.httpMethod ?? 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+                    body: JSON.stringify(body),
+                });
+                const payload = await response.json();
+                if (!response.ok) {
+                    throw new Error(payload.error?.message ?? 'The consumption record could not be saved.');
+                }
+                window.location.reload();
+            } catch (exception) {
+                if (error instanceof HTMLElement) {
+                    error.textContent = exception instanceof Error ? exception.message : 'The consumption record could not be saved.';
+                    error.hidden = false;
+                    error.focus();
+                }
+            } finally {
+                if (submit instanceof HTMLButtonElement) {
+                    submit.disabled = false;
+                }
+            }
+        });
+    }
 })();

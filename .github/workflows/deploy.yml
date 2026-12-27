@@ -1,0 +1,26 @@
+name: FinTrack manual production deployment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepared-deployment:
+    runs-on: ubuntu-latest
+    environment: fintrack-production
+    steps:
+      - name: Checkout selected revision
+        uses: actions/checkout@v4
+      - name: Verify protected deployment inputs
+        env:
+          HOSTINGER_DEPLOY_HOST: ${{ secrets.HOSTINGER_DEPLOY_HOST }}
+          HOSTINGER_DEPLOY_USER: ${{ secrets.HOSTINGER_DEPLOY_USER }}
+        run: |
+          test -n "$HOSTINGER_DEPLOY_HOST"
+          test -n "$HOSTINGER_DEPLOY_USER"
+          echo "Protected deployment configuration is present."
+      - name: Record production deployment not executed
+        run: |
+          echo "Prepared workflow only: no files or databases were deployed."

@@ -16,6 +16,8 @@ use FinTrack\Domain\Payslips\PayslipExtractionService;
 use FinTrack\Domain\Payslips\PayslipFileService;
 use FinTrack\Domain\Payslips\PayslipReviewService;
 use FinTrack\Domain\Profile\AuthenticationService;
+use FinTrack\Domain\Consumption\ConsumptionService;
+use FinTrack\Domain\Reports\ConsumptionReportService;
 use FinTrack\Domain\Profile\PasswordService;
 use FinTrack\Domain\Profile\ProfileImageValidator;
 use FinTrack\Domain\Profile\ProfilePhotoStorage;
@@ -30,6 +32,7 @@ use FinTrack\Http\Controllers\BudgetController;
 use FinTrack\Http\Controllers\ContributionController;
 use FinTrack\Http\Controllers\GoalController;
 use FinTrack\Http\Controllers\OtherIncomeController;
+use FinTrack\Http\Controllers\ConsumptionController;
 use FinTrack\Http\Controllers\PayslipController;
 use FinTrack\Http\Controllers\ProfileController;
 use FinTrack\Http\Controllers\ReportController;
@@ -50,6 +53,7 @@ use FinTrack\Persistence\GoalRepository;
 use FinTrack\Persistence\IncomeSourceRepository;
 use FinTrack\Persistence\OtherIncomeRepository;
 use FinTrack\Persistence\PayslipReviewRepository;
+use FinTrack\Persistence\ConsumptionRepository;
 use FinTrack\Persistence\ProfileRepository;
 use FinTrack\Persistence\ReportRepository;
 use FinTrack\Persistence\RentalRepository;
@@ -169,6 +173,12 @@ try {
         $payslipConfig['uploads_enabled'],
         $authMiddleware
     );
+    $consumptionRepository = new ConsumptionRepository($database);
+    $consumptionController = new ConsumptionController(
+        new ConsumptionService($consumptionRepository),
+        new ConsumptionReportService($consumptionRepository),
+        $authMiddleware
+    );
     $router = new Router($errorHandler, $securityMiddleware);
     (new AuthController($authentication, $profileSession))->registerRoutes($router);
     $profileController->registerRoutes($router);
@@ -183,6 +193,7 @@ try {
     $contributionController->registerRoutes($router);
     $zakatController->registerRoutes($router);
     $payslipController->registerRoutes($router);
+    $consumptionController->registerRoutes($router);
     $response = $router->dispatch(
         $method,
         $requestTarget,
