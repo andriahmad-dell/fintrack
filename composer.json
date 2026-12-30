@@ -16,9 +16,7 @@
     "phpunit/phpunit": "^11.5"
   },
   "autoload": {
-    "psr-4": {
-      "FinTrack\\": "src/"
-    }
+    "classmap": ["src/"]
   },
   "autoload-dev": {
     "psr-4": {

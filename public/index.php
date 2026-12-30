@@ -62,7 +62,11 @@ use FinTrack\Persistence\ZakatRepository;
 use FinTrack\Support\ErrorHandler;
 use FinTrack\Support\HttpException;
 
-require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
+$publicRoot = __DIR__;
+$privateReleaseRoot = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'fintrack-staging-private'
+    . DIRECTORY_SEPARATOR . 'releases' . DIRECTORY_SEPARATOR . 'e546b93f';
+
+require $privateReleaseRoot . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
     . 'config' . DIRECTORY_SEPARATOR . 'bootstrap.php';
 
 $errorHandler = new ErrorHandler();
@@ -95,7 +99,7 @@ try {
     }
 
     $requestToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($body['_csrf'] ?? null);
-    $databaseConfig = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
+    $databaseConfig = require $privateReleaseRoot . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
         . 'config' . DIRECTORY_SEPARATOR . 'database.php';
     $database = Database::connect($databaseConfig);
     $profileRepository = new ProfileRepository($database);
@@ -103,12 +107,12 @@ try {
     $profileSession = new ProfileSession();
     $requestTarget = (string) ($_SERVER['REQUEST_URI'] ?? '/');
     (new ProfileAccess($authMiddleware, $authentication))->authorize($requestTarget, $_SESSION);
-    $profileConfig = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
+    $profileConfig = require $privateReleaseRoot . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
         . 'config' . DIRECTORY_SEPARATOR . 'profile.php';
     $profileService = new ProfileService(
         $profileRepository,
         new ProfileImageValidator(),
-        new ProfilePhotoStorage($profileConfig['storage_root'], dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public', $profileConfig['storage_enabled'])
+        new ProfilePhotoStorage($profileConfig['storage_root'], $publicRoot, $profileConfig['storage_enabled'])
     );
     $profileController = new ProfileController(
         $profileService,
@@ -151,11 +155,11 @@ try {
         $zakatService
     );
     $zakatController = new ZakatController($zakatService, $authMiddleware);
-    $payslipConfig = require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
+    $payslipConfig = require $privateReleaseRoot . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR
         . 'config' . DIRECTORY_SEPARATOR . 'payslip.php';
     $payslipFiles = new PayslipFileService(
         $payslipConfig['storage_root'],
-        dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public'
+        $publicRoot
     );
     $payslipRepository = new PayslipReviewRepository($database);
     $payslipExtraction = new PayslipExtractionService(new LocalPayslipDocumentExtractor(
