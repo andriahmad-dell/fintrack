@@ -945,6 +945,95 @@ applied exactly once. Fresh-connection empty-baseline cleanup passed.
 
 ---
 
+## Phase 18: Hostinger Staging Release Preparation and Gated Rollout
+
+**Purpose**: Prepare and locally validate a minimal split-root candidate.
+Hostinger operations remain individually approval-gated; this phase does not
+authorize deployment, cutover, or database import.
+
+- [X] T162 Build a non-overwriting staging candidate with the public allowlist
+  (`public/index.php`, `public/assets/css/app.css`, and
+  `public/assets/js/app.js`) and private `src/`, Composer metadata, and freshly
+  installed no-dev `vendor/` under
+  `fintrack-staging-private/releases/e546b93f/`; verify the lock file is
+  unchanged, regenerate rather than copy a stale Windows autoloader, record
+  `git rev-parse HEAD`, included local diff hashes, and SHA-256 checksums for
+  every candidate file in `bin/package-hostinger-staging.ps1`
+- [X] T163 Copy the candidate into an already-running local Docker Linux
+  container's case-sensitive filesystem (no Windows bind mount); lint the
+  packaged entry point, load its private bootstrap and representative Composer
+  classes, and verify synthetic private storage paths resolve outside all of
+  `public_html` with no database connection or uploads; record environment,
+  commands, and results in
+  `specs/001-household-finance/validation.md`
+- [X] T164 [P] Document the staging-only manual release, pre-cutover backup
+  evidence and limits, static HTTPS test-page challenge and limits, review of
+  `/login` rewriting alongside existing Hostinger Basic Auth, staged auth
+  checks, stop conditions, and FinTrack-only rollback in `docs/deployment.md`;
+  preserve the parent auth files and keep database import separate
+- [ ] T165 Verify actual Hostinger web PHP version/extensions, environment
+  injection, private sibling readability, and private storage outside all
+  public roots only after separate explicit approval; record sanitized evidence
+  and unresolved hosting limits in `specs/001-household-finance/validation.md`
+- [ ] T166 After T162-T165 and a verified staging-only backup, perform an
+  explicitly approved FinTrack-only file cutover; install only the three
+  allowlisted public files and the private release in
+  `fintrack-staging-private/releases/e546b93f/`, preserving the existing
+  password gate and unrelated site files
+- [ ] T167 After T166 and separate approval, verify unauthenticated requests
+  remain blocked, authenticated `/login` flow and assets work, private files
+  are inaccessible, and only FinTrack staging paths changed; record sanitized
+  results in `specs/001-household-finance/validation.md`
+- [ ] T168 Perform an explicitly approved read-only Hostinger database preflight
+  for engine/version, schema identity/emptiness/history, SQL mode, charset and
+  collation; record whether a tested migration package is applicable in
+  `specs/001-household-finance/validation.md`
+- [ ] T169 Import a separately approved migration package only after T168,
+  an approved backup, and an explicit import authorization; stop on the first
+  SQL error or unexpected warning and never replay against a partial or
+  unknown schema
+
+**Local completion criteria**: T162-T164 require a checksummed candidate,
+Docker-Linux-only package verification, and a runbook that states the limits of
+prior checks. T165-T169 remain pending until their separate approval and
+hosting-specific acceptance evidence exist.
+
+**T162 verification**: `bin/package-hostinger-staging.ps1` created
+`C:\fintrack-staging-package-e546b93f-20261229` without copying the checkout's
+Windows `vendor/`; Composer installed no-dev dependencies from the unchanged
+lock and generated the optimized `src/` classmap. The candidate has exactly
+three public files and 241 checksummed public/private payload files. Its
+manifest records source revision `e546b93ff7f8fc29a7ee77881f31a74fa3db421e`,
+the local `composer.json` and `public/index.php` diffs, and the lock checksum.
+This is a dirty-worktree candidate, not a pristine build of `e546b93f`.
+
+**T163 verification: PASS**: The approved local retest built a dedicated PHP
+8.3 image from the exact cached base, installed the packaged PHP extension
+requirements using the official image helpers, and verified the PHP
+constraint, extensions, and PDO MySQL driver. The unchanged 241-file candidate
+passed manifest/inventory checks, Linux lint, private bootstrap/Composer
+loading, stubbed `/login`, storage-root capture, and both synthetic storage
+guards with uploads disabled. No database connection, upload, migration,
+hosted action, or WSL use occurred. See `validation.md` for the recipe and
+results; no application or package files were changed.
+
+**T164 verification**: `docs/deployment.md` records user-supplied evidence
+that the pre-cutover archive checksum and archived-entry comparison passed;
+restore is not rehearsed. The runbook also documents the static HTTPS
+challenge's limited evidentiary value, preservation of the existing Basic
+Auth rules, post-cutover auth checks, and FinTrack-only stop/rollback actions.
+Hosted actions and database import remain pending.
+
+**T165 status: BLOCKED (unchecked)**: Operator-provided support/hPanel evidence
+confirms the staging subdomain, TLS/document-root mapping, and hPanel PHP
+settings, but does not establish the effective HTTPS web runtime or probe
+protection. The apex `/fintrack/` mapping, authenticated probe coverage,
+environment injection, private sibling readability, and private storage
+isolation remain unverified; no probe was created. No runtime requirement was
+observed failing. See `validation.md`; T165 remains unchecked.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -962,6 +1051,14 @@ applied exactly once. Fresh-connection empty-baseline cleanup passed.
 - User stories (Phases 3-16) depend on Foundational and may proceed in priority
   order or in parallel when staffed.
 - Polish (Phase 17) depends on all selected user stories.
+- Staging preparation (T162-T164) is local-only. T163 depends on the candidate
+  from T162; T164 can proceed independently. T165 requires separate approval
+  and has no local substitute. T166 depends on T162-T165, a verified
+  staging-only backup, and explicit cutover approval; T167 depends on T166 and
+  separate post-cutover approval. T168 is a separately approved read-only
+  database gate. T169 depends on T168, a verified backup, a selected tested
+  package, and separate import approval. Repository-root auto-deploy remains
+  off and is not a release task.
 
 ### User Story Dependencies
 
@@ -1060,6 +1157,9 @@ relevant source-layout and privacy decisions are recorded.
 
 - Tasks use exact file paths and stable IDs; supplemental T157-T161 preserve
   earlier identifiers and are listed with Phase 10.
+- T152 remains historically complete for the manual production workflow and
+  recovery checklist. T162-T169 add staging-specific preparation and approval
+  gates without changing T152's completion state or renumbering prior work.
 - [P] tasks are parallelizable across different files.
 - Story labels are present only in user-story phases.
 - Data-model constraints are cited with exact `Entity.field` references.

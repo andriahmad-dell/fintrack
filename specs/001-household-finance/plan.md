@@ -1,6 +1,6 @@
 # Implementation Plan: FinTrack Household Finance
 
-**Branch**: `add-spec-kit` | **Date**: 2026-12-18
+**Branch**: `staging/hostinger` | **Date**: 2026-12-29
 **Spec**: [spec.md](spec.md)
 
 ## Summary
@@ -24,6 +24,60 @@ Laragon, and deployment to the user's Hostinger plan. Exact runtime versions,
 extensions, resource limits, and Hostinger capabilities have been separated
 into verified local facts and unresolved target-hosting constraints rather than
 assumed.
+
+## Hostinger Staging Release Design
+
+This section plans a staging-only release and does not authorize deployment.
+Repository-root automatic deployment remains off. Releases are prepared and
+reviewed locally, then any Hostinger action requires its own explicit approval.
+The previously reported repository-root deployment placed the full checkout in
+the web root; the replacement package must expose only the approved public
+entry point and assets.
+
+The public document root is `public_html/fintrack/`, containing only
+`index.php`, `assets/css/app.css`, and `assets/js/app.js`. The private release
+root is the sibling tree
+`fintrack-staging-private/releases/e546b93f/`, containing `src/`, `vendor/`,
+and Composer metadata needed to reproduce its production autoloader. The
+installed entry point uses `__DIR__` for its public root and resolves the
+private release with `dirname(__DIR__, 2)`. Profile-photo and payslip storage
+must be configured outside the entire `public_html` tree; both storage
+components receive the actual public document root and retain their existing
+path validation. Upload and cleanup capabilities remain disabled pending
+separate hosting verification.
+
+The staging entry-point change was rehearsed on Windows in a disposable
+split-root mirror with a no-connection database stub. This verifies local path
+resolution and Composer loading only; it is not a Hostinger PHP or filesystem
+permission test. The candidate release is based on revision `e546b93f` with
+recorded local Composer classmap and split-root entry-point changes, not a
+pristine build of that commit. Linux package validation must copy the
+candidate into an already-running local Linux container filesystem, not use a
+Windows bind mount. At planning time the local Docker endpoint was Linux but
+had no cached PHP CLI image. For T163, a dedicated local PHP 8.3 test image
+with the required extensions was built from the already-cached pinned official
+PHP base using its configured Debian repositories. This local package
+validation does not establish Hostinger runtime compatibility. The MariaDB
+package rehearsal is a separate local result and does not authorize or
+establish hosted import compatibility.
+
+Review any `/login` front-controller rewrite alongside, and without replacing,
+the Hostinger-managed Basic Auth rules. Static assets should remain directly
+servable. The previously reported staging password gate must continue to
+block unauthenticated requests. A static HTTPS test-page response can establish
+only TLS/static-file delivery for that path; it does not establish PHP
+compatibility, private-directory readability, routing, application
+authentication, or database connectivity.
+
+Before staging file cutover, verify a staging-only pre-cutover backup of the
+FinTrack public tree and private release/configuration/storage, record its
+inventory and checksum, and confirm the recovery copy is readable. No such
+backup verification is evidenced by the current local repository or rehearsal,
+so it remains a gate. On failure, stop and restore only the FinTrack staging
+paths from that verified copy; do not alter the parent `public_html/.htaccess`,
+`.htpasswd`, the main site, `jeda`, or unrelated hosting files. Database
+rollback/import is a separate approval gate and is not implied by file
+rollback.
 
 The Phase 9 report implementation covers currently persisted income, bill,
 budget, transaction, and balance-snapshot records. It uses source-specific
@@ -72,8 +126,10 @@ locally. Hostinger compatibility remains unverified and is a release gate.
 **Target Platform**: Browser-based web application. Local development uses
 Laragon PHP/MySQL; FinTrack remains in `C:\fintrack` and uses an isolated
 loopback-only PHP development server rather than changing Laragon's shared
-Apache configuration. Exact Hostinger plan capabilities and runtime versions
-are **NEEDS CLARIFICATION**.
+Apache configuration. Staging uses a reviewed, manual split-root package;
+repository-root automatic deployment remains off. Exact Hostinger PHP/web
+runtime, filesystem access, rewrite, and plan capabilities are **NEEDS
+CLARIFICATION**.
 
 **Project Type**: Single web application with server-rendered pages and
 server-side validation, responsive for phone and desktop browsers.
@@ -253,6 +309,9 @@ expired database payloads and retries file deletion but does not determine
 validity.
 Production uploads remain disabled until Hostinger's local extraction and
 scheduled-cleanup capabilities are verified.
+For Hostinger staging, use the reviewed split-root package and do not enable
+repository-root auto-deploy. The existing manual production workflow is not a
+staging cutover mechanism.
 One shared account-balance calculation accepts a confirmed balance anchor and
 date range. Historical snapshot intervals are reconciled from the prior
 confirmed snapshot through the target snapshot's end-of-day using posted,
@@ -312,6 +371,11 @@ decisions:
 - Local PHP 8.3.36, `pdo_mysql`, and a read-only TCP connection to the local
   MySQL 8.4.3 test schema are verified. Synthetic migration/seed/cutover checks
   remain required; Hostinger runtime compatibility is unresolved.
+- The staging branch's split-root entry point has passed a Windows
+  no-connection rehearsal. A local MariaDB 12.3.4 fresh-package rehearsal passed
+  with the observed Hostinger schema defaults and SQL mode; neither result
+  verifies Hostinger web PHP, filesystem access, Basic Auth/rewrite behavior,
+  database import-session settings, or hosted data state.
 - Payslip policy and local parser/OCR verification are recorded in
   `research.md`; Hostinger parser/OCR, private-storage, and scheduled-cleanup
   compatibility remain unverified. Production upload must remain disabled
