@@ -27,6 +27,43 @@ The Windows split-root rehearsal used a no-connection database stub. A separate
 local MariaDB package rehearsal is not evidence of Hostinger PHP behavior,
 hosting permissions, or the SQL mode on a hosted import connection.
 
+### Hosted configuration (operator-reported)
+
+The staging web runtime is PHP 8.3 under LiteSpeed. LiteSpeed does not apply
+`.user.ini`; the active staging `public_html/fintrack/.htaccess` supplies
+`php_value auto_prepend_file "<absolute private env.php path>"` inside
+`<IfModule LiteSpeed>`. It also denies web access to `.user.ini` with a
+`<Files ".user.ini">` rule. `.user.ini` is retained only as an inactive
+fallback. Preserve both `.htaccess` blocks in any future release or rollback.
+The operator-reported T165 request verified PHP 8.3.38, the required
+extensions, environment injection, private release access, and storage
+isolation; sanitized output is recorded in
+`specs/001-household-finance/validation.md`. This runtime verification does
+not establish application readiness: migrations, first-account provisioning,
+and an authenticated smoke test remain pending.
+
+The private configuration design is:
+
+- `fintrack-staging-private/config/.env.staging` is mode `0600` and contains
+  `KEY=VALUE` settings. It supplies `APP_ENV=staging`, the database connection
+  settings for `127.0.0.1:3306` and the staging schema, explicit profile and
+  payslip storage paths under `fintrack-staging-private/storage/`, and
+  `FINTRACK_PAYSLIP_UPLOADS_ENABLED=0`. Do not copy secret values into this
+  runbook or deployment evidence.
+- `fintrack-staging-private/config/env.php` is mode `0600`, emits no output,
+  and calls `putenv()` for each configured key. The web prepend and CLI
+  prepend both load this private loader.
+- SSH CLI commands must use
+  `/opt/alt/php83/usr/bin/php -d auto_prepend_file=<absolute private env.php path>`.
+  The default SSH `php` is PHP 8.1 and must not be used for this release.
+- The database password was changed before settings were configured. The
+  database user is limited to the staging schema. T165 did not connect to the
+  database or apply migrations.
+- The private root is mode `0711`; its `config`, `holding`, `incoming`,
+  `releases`, and `storage` directories and backup files are mode `0700`/`0600`.
+  The operator reports that the web process owner matches, so reducing the
+  private root to `0700` is a follow-up.
+
 ### Pre-cutover backup gate
 
 **Status: BACKUP VERIFIED; RESTORE NOT REHEARSED.** User-provided Hostinger SSH
@@ -69,10 +106,10 @@ page. On the apex domain, `/fintrack/` and
 screenshots do not establish numeric statuses or response headers and apply
 only to those static URLs; hPanel's password-protection listing and the
 existing Basic Auth configuration do not prove protection of a new PHP file.
-Operator-reported hPanel PHP Info shows PHP 8.3.38 via CGI/FastCGI, the six
-required extensions, PDO `mysql`, and GD JPEG/PNG/WebP support. These values
-are context only, not results from the effective staging HTTPS runtime or
-application-required GD function checks.
+Earlier operator-reported hPanel PHP Info showed PHP 8.3.38 via CGI/FastCGI,
+the required extensions, PDO `mysql`, and GD JPEG/PNG/WebP support. Those
+settings were context only; the later T165 HTTPS probe identified the
+effective staging SAPI as LiteSpeed and separately verified the runtime.
 
 ### Routing, authentication, and cutover
 
@@ -199,10 +236,11 @@ release cutover, database work, or any T166-T169 action.
 
 ### Hosted gates still pending
 
-- Verify the actual Hostinger web PHP version and required extensions.
-- Verify environment injection and read access to the private sibling without
-  relaxing permissions or changing the password gate.
-- Verify private storage and session paths resolve outside all public roots.
+- Application readiness remains pending: apply only an approved migration
+  package after database preflight, create/provision the first account, and
+  complete an authenticated application smoke test.
+- Decide on a hosted OCR approach before enabling payslip uploads; the
+  operator reports `tesseract` and `pdftoppm` are absent at `/usr/bin`.
 - Verify the staging database engine/version, schema identity/history, SQL
   mode, charset, and collation using separately approved read-only access.
 - Review the HTTPS rewrite and Basic Auth interaction; verify authenticated

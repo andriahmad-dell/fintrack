@@ -239,27 +239,102 @@ staging cutover remain separately approval-gated.
 
 ## T165 — Hostinger web PHP check
 
-**Status: PARTIAL OPERATOR EVIDENCE; T165 remains unchecked.** The following
-is operator-provided evidence and was not executed or independently verified
-by the assistant:
+**Status: PASS; T165 complete.** The following results and configuration are
+operator-provided from a one-time web-runtime probe on 2026-12-31. They were
+not executed or independently verified by the assistant. The probe was a
+uniquely named temporary PHP file in the protected staging document root:
+a harmless marker ran first, followed by a fixed-schema diagnostic that
+reported only sanitized results and made no database connection.
 
-- Hostinger support confirmed `https://fintrack.andritechenthusiast.com/` as
-  the staging HTTPS target, active TLS, and document root
-  `~/domains/andritechenthusiast.com/public_html/fintrack/`. The root returned
-  `403`; this does not establish that a new PHP probe is protected. Whether
-  `https://andritechenthusiast.com/fintrack/` maps to the same directory was
-  subsequently confirmed by the operator; no PHP probe protection is inferred
-  from that route mapping.
-- hPanel PHP Info reported PHP `8.3.38` (satisfies `^8.3`) and SAPI
-  `CGI/FastCGI`; it reported `fileinfo`, `gd`, `pdo`, `pdo_mysql`, `zlib`, and
-  `iconv` enabled, PDO driver `mysql`, and GD JPEG, PNG, and WebP support.
-  This is hPanel evidence only, not a probe executed under the staging HTTPS
-  path. No application-level GD function test or database connection ran.
-- hPanel reportedly lists `/fintrack` as password-protected. This does not
-  verify effective protection for a newly created PHP file on the staging
-  subdomain or an alternate route.
-- No T165 PHP probe was created or run; the runbook's temporary probe
-  procedure has not yet been exercised.
+Three prior operator attempts stopped safely and cleaned up: the first due to
+a probe template-check bug, the second because CageFS lacks `/dev/fd`, and the
+third because LiteSpeed ignored `.user.ini`, leaving settings unloaded. The
+final approach used the LiteSpeed `php_value auto_prepend_file` setting in the
+staging `.htaccess`.
+
+Final sanitized operator output:
+
+```text
+MARKER_GATE_SUB=PASS
+MARKER_EXEC_SUB=PASS
+MARKER_APEX=PASS(PLACEHOLDER)
+DIAG_GATE_SUB=PASS
+DIAG_APEX=PASS(PLACEHOLDER)
+PHP_VERSION=8.3.38
+PHP_SAPI=litespeed
+PHP_VERSION_OK=PASS
+EXT_FILEINFO=PASS
+EXT_GD=PASS
+EXT_PDO=PASS
+EXT_PDO_MYSQL=PASS
+EXT_ZLIB=PASS
+EXT_ICONV=PASS
+PDO_MYSQL_DRIVER=PASS
+GD_JPEG=PASS
+GD_PNG=PASS
+GD_WEBP=PASS
+GD_GETIMAGESIZEFROMSTRING=PASS
+GD_IMAGECREATEFROMSTRING=PASS
+ARGON2ID=PASS
+DOCROOT_MATCH=PASS
+SCRIPT_DIR_MATCH=PASS
+AUTO_PREPEND_MATCH=PASS
+ENV_MARKER=PASS
+ENV_REQUIRED_KEYS=PASS
+ENV_DB_PASSWORD_PRESENT=PASS
+APP_ENV_STAGING=PASS
+PAYSLIP_UPLOADS_OFF=PASS
+STORAGE_PROFILE=PASS
+STORAGE_PAYSLIP=PASS
+INFO_PROCESS_OWNER=match
+RELEASE_BOOTSTRAP_READABLE=PASS
+INFO_TESSERACT=absent
+INFO_PDFTOPPM=absent
+DIAG_SCHEMA=PASS
+RUNTIME_OVERALL=PASS
+CLEANUP_LOCAL=PASS
+CLEANUP_HTTPS_SUB_AUTH=PASS(http_401)
+CLEANUP_HTTPS_SUB_GATE=PASS
+CLEANUP_HTTPS_APEX=PASS(http_200)
+CLEANUP=PASS
+OVERALL=PASS
+```
+
+The operator additionally reports that authenticated `/login` renders the
+FinTrack sign-in page. Cleanup's authenticated request returned the
+application's own `401` for the deleted path; deletion was verified on disk
+and over HTTPS. The marker and diagnostic checks passed on staging and the
+apex route returned the placeholder disposition. Probe cleanup passed.
+
+### Operator-applied hosted settings design
+
+- `fintrack-staging-private/config/.env.staging` is mode `0600` and stores
+  `KEY=VALUE` settings. It contains `APP_ENV=staging`, database settings
+  targeting `127.0.0.1:3306` and the staging schema, explicit profile and
+  payslip storage paths under `fintrack-staging-private/storage/`, and
+  `FINTRACK_PAYSLIP_UPLOADS_ENABLED=0`. Secret values are intentionally not
+  recorded here.
+- `fintrack-staging-private/config/env.php` is mode `0600`, emits no output,
+  and calls `putenv()` for each setting. The web prepend references this
+  private file; the CLI prepend does likewise.
+- Web PHP runs under LiteSpeed. `.user.ini` is not applied by this runtime.
+  The staging `.htaccess` uses `php_value auto_prepend_file` inside
+  `<IfModule LiteSpeed>` and denies serving `.user.ini` with a `<Files>`
+  rule. `.user.ini` remains only as an inactive fallback.
+- SSH configuration commands must use
+  `/opt/alt/php83/usr/bin/php -d auto_prepend_file=<private env.php path>`.
+  The default SSH `php` is PHP 8.1 and is not suitable for this release.
+- The staging database password was changed before settings were configured.
+  The database user is scoped to the staging schema. No database connection
+  or migration ran as part of T165.
+- The private root is mode `0711`; `config`, `holding`, `incoming`,
+  `releases`, `storage`, and backups are mode `0700`/`0600`. The operator
+  reports the web process owner matches; reducing the private root from
+  `0711` to `0700` is a follow-up.
+
+**T165 web runtime verified; application readiness remains pending.**
+Migrations have not run, no first account exists, and the application smoke
+test remains outstanding. Payslip uploads remain disabled.
 
 ### Candidate production requirements checklist
 
@@ -297,24 +372,6 @@ dependencies were copied to Hostinger.
   outside every public root. These are runtime checks, not Composer platform
   constraints.
 
-### Remaining T165 checks and evidence gaps
-
-| Check | Result |
-|---|---|
-| Effective PHP version/SAPI and all Composer platform requirements on the staging HTTPS request | **NOT RUN**; hPanel values are not probe evidence |
-| PDO `mysql` driver on the effective web request | **NOT RUN**; hPanel only |
-| Required GD functions (`imagecreatefromstring`, `getimagesizefromstring`, `imagejpeg`, `imagepng`, `imagewebp`, `imagealphablending`, `imagesavealpha`, `imagedestroy`) | **NOT RUN** |
-| Environment injection (presence only; values not exposed) | **NOT RUN** |
-| Private sibling readability | **NOT RUN** |
-| Private storage resolves outside all public roots | **NOT RUN** |
-| Unauthenticated access denied for an actual probe path; authenticated response executes rather than serving source or cache | **NOT VERIFIED** |
-| PHP probe protection and response disposition on the confirmed apex `/fintrack/` route | **NOT VERIFIED**; route mapping is operator-confirmed, but no PHP probe ran |
-| Temporary probe cleanup and absence verification | **NOT APPLICABLE**; no probe was created |
-
-No runtime requirement was observed failing. T165 remains incomplete due to
-the missing effective-web-request evidence and unverified probe-path
-protection; T166-T169 remain pending.
-
 ## Staging file cutover evidence
 
 **Operator-reported staging file cutover: PASS. Application readiness remains
@@ -337,12 +394,13 @@ AUTHENTICATED_ASSET=PASS
 OVERALL=PASS
 ```
 
-The existing access gate remained in place on both staging routes. With
-operator authentication, `/login` reaches the application but returns its
-generic JSON error because
-settings, a database schema, and migrations are not configured/applied.
+The existing access gate remained in place on both staging routes. At the time
+of cutover verification, authenticated `/login` returned the application's
+generic JSON error because settings and a database schema/migrations were not
+configured. Settings have since been configured as recorded in T165; migrations,
+first-account provisioning, and an application smoke test remain pending.
 Therefore the staging file cutover passed, while application readiness remains
-pending. T165-T169 checkbox states are unchanged.
+pending. T165-T169 checkbox states were unchanged at that cutover checkpoint.
 
 ### Known follow-ups before the next release
 
@@ -352,9 +410,13 @@ pending. T165-T169 checkbox states are unchanged.
 - Packaging must run `composer dump-autoload`; `autoload-dev` remains PSR-4.
   Check whether lowercase `src/` directory names break PSR-4 resolution on
   Linux for `main`.
-- `cutover-v3.sh` must preserve `public_html/fintrack/.user.ini`, and the
-  public `.htaccess` should deny serving `.user.ini`.
+- `cutover-v3.sh` and `rollback-v2.sh` must preserve
+  `public_html/fintrack/.user.ini`, the `<IfModule LiteSpeed>`
+  `php_value auto_prepend_file` block, and the `.user.ini` deny block in
+  `.htaccess`.
 - Packaging must refuse uncommitted tracked changes and name each release
   after its exact commit.
-- Change the staging database password before configuring application
-  settings.
+- OCR tools `tesseract` and `pdftoppm` are absent at `/usr/bin`; keep payslip
+  uploads disabled until a hosted OCR approach is decided.
+- The private root can be reduced from mode `0711` to `0700` because the web
+  process owner matches.

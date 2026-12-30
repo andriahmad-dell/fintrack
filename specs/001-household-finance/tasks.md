@@ -971,7 +971,7 @@ authorize deployment, cutover, or database import.
   `/login` rewriting alongside existing Hostinger Basic Auth, staged auth
   checks, stop conditions, and FinTrack-only rollback in `docs/deployment.md`;
   preserve the parent auth files and keep database import separate
-- [ ] T165 Verify actual Hostinger web PHP version/extensions, environment
+- [X] T165 Verify actual Hostinger web PHP version/extensions, environment
   injection, private sibling readability, and private storage outside all
   public roots only after separate explicit approval; record sanitized evidence
   and unresolved hosting limits in `specs/001-household-finance/validation.md`
@@ -995,8 +995,8 @@ authorize deployment, cutover, or database import.
 
 **Local completion criteria**: T162-T164 require a checksummed candidate,
 Docker-Linux-only package verification, and a runbook that states the limits of
-prior checks. T165-T169 remain pending until their separate approval and
-hosting-specific acceptance evidence exist.
+prior checks. T165 is complete from operator-provided web-runtime evidence;
+T166-T169 remain pending their separate approvals and acceptance evidence.
 
 **T162 verification**: `bin/package-hostinger-staging.ps1` created
 `C:\fintrack-staging-package-e546b93f-20261229` without copying the checkout's
@@ -1024,13 +1024,13 @@ challenge's limited evidentiary value, preservation of the existing Basic
 Auth rules, post-cutover auth checks, and FinTrack-only stop/rollback actions.
 Hosted actions and database import remain pending.
 
-**T165 status: BLOCKED (unchecked)**: Operator-provided support/hPanel evidence
-confirms the staging subdomain, TLS/document-root mapping, and hPanel PHP
-settings, but does not establish the effective HTTPS web runtime or probe
-protection. The apex `/fintrack/` mapping, authenticated probe coverage,
-environment injection, private sibling readability, and private storage
-isolation remain unverified; no probe was created. No runtime requirement was
-observed failing. See `validation.md`; T165 remains unchecked.
+**T165 status: PASS (operator-provided)**: A one-time marker-first PHP probe
+verified the LiteSpeed web runtime, required PHP/extensions/GD and PDO
+capabilities, environment injection, private release access and storage
+isolation. Probe cleanup was verified on disk and over HTTPS. See
+`validation.md` for sanitized output and hosting configuration design.
+Application readiness is still pending migrations, first-account provisioning,
+and an authenticated smoke test; T166-T169 remain unchecked.
 
 ---
 
