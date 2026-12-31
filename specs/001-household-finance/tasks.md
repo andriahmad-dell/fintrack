@@ -980,7 +980,7 @@ authorize deployment, cutover, or database import.
   allowlisted public files and the private release in
   `fintrack-staging-private/releases/e546b93f/`, preserving the existing
   password gate and unrelated site files
-- [ ] T167 After T166 and separate approval, verify unauthenticated requests
+- [X] T167 After T166 and separate approval, verify unauthenticated requests
   remain blocked, authenticated `/login` flow and assets work, private files
   are inaccessible, and only FinTrack staging paths changed; record sanitized
   results in `specs/001-household-finance/validation.md`

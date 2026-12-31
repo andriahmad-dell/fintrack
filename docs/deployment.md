@@ -34,13 +34,39 @@ The staging web runtime is PHP 8.3 under LiteSpeed. LiteSpeed does not apply
 `php_value auto_prepend_file "<absolute private env.php path>"` inside
 `<IfModule LiteSpeed>`. It also denies web access to `.user.ini` with a
 `<Files ".user.ini">` rule. `.user.ini` is retained only as an inactive
-fallback. Preserve both `.htaccess` blocks in any future release or rollback.
+fallback. Preserve both T165 `.htaccess` blocks in any future release or
+rollback.
 The operator-reported T165 request verified PHP 8.3.38, the required
 extensions, environment injection, private release access, and storage
 isolation; sanitized output is recorded in
 `specs/001-household-finance/validation.md`. This runtime verification does
-not establish application readiness: migrations, first-account provisioning,
-and an authenticated smoke test remain pending.
+not by itself establish application readiness. Migration import, first-user
+provisioning, and the staging application checks are recorded separately in
+`specs/001-household-finance/validation.md`.
+
+The operator reports that Cloudflare proxies the staging domain; the
+Hostinger CDN is active but unused because Cloudflare is in front. The active
+`public_html/fintrack/.htaccess` also contains this staging no-store block,
+after the Basic Auth lines and before `<IfModule mod_rewrite.c>`:
+
+```apache
+# BEGIN fintrack-staging-no-store
+# Staging is behind Basic Auth: forbid browser/CDN caching so gated files are never served from a shared cache.
+<IfModule mod_expires.c>
+ExpiresActive Off
+</IfModule>
+<IfModule mod_headers.c>
+Header unset Expires
+Header set Cache-Control "private, no-store, max-age=0"
+Header set CDN-Cache-Control "no-store"
+</IfModule>
+# END fintrack-staging-no-store
+```
+
+Keep this staging protection, or configure Cloudflare to bypass cache for the
+staging hostname. Production must never place authenticated or private
+responses in a shared cache; decide separately whether ungated static assets
+may be cached.
 
 The private configuration design is:
 

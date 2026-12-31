@@ -472,8 +472,8 @@ first-user provisioning, and an application smoke test remain outstanding.
 For T167, the operator reports that the subdomain returns `403` for
 `.htpasswd`, `.user.ini`, and `.htaccess`, authenticated and unauthenticated.
 At apex `/fintrack/`, each returns `200`, but none of the response bodies
-matches the corresponding file hash. Characterizing those apex responses
-remains open under T167.
+matches the corresponding file hash. The later T167 apex probes are recorded
+in the T167 staging verification section below.
 
 ## MariaDB migration package rehearsal (local; not import approval)
 
@@ -685,8 +685,9 @@ Column fingerprint SHA-256:
 The fingerprint hashes
 `TABLE|COLUMN|COLUMN_TYPE|IS_NULLABLE|COLUMN_DEFAULT|EXTRA|GENERATION_EXPRESSION|COLLATION_NAME`
 lines ordered by table name and column position. The hosted schema now matches
-the package plan; application readiness still requires first-user provisioning
-and T167's authenticated flow and access checks.
+the package plan. At the time of import, application readiness still required
+first-user provisioning and T167's authenticated flow and access checks;
+subsequent evidence is recorded below.
 
 ## Staging first-user provisioning
 
@@ -734,9 +735,76 @@ Undo was not used; if needed, the operator reports it is a guarded,
 single-transaction delete of the profile and user by ID and email. Foreign keys
 block deletion if dependent data exists.
 
-This verifies the provisioning script's database lookup and password check,
-not the HTTPS sign-in flow. The hosted sign-in flow, session cookie, and access
-checks remain **not yet verified** under T167.
+At the time of provisioning, the HTTPS sign-in flow and hosted session cookie
+were still pending T167; the later T167 verification is recorded below.
+
+## T167 staging verification
+
+**Status: T167 PASS (after the no-store fix).** The operator reports running
+the read-only T167 checks over SSH on 2026-12-31 UTC, apart from one successful
+sign-in. This is operator-provided evidence and was not independently
+re-verified.
+
+**Initial gate and application checks:** Without Basic Auth credentials,
+`/`, `/login`, `/profile`, `/index.php`, `/assets/js/app.js`, and
+`/staging-check.html` returned `401` with `WWW-Authenticate: Basic`.
+Authenticated `app.css` and `app.js` returned `200` and matched the release.
+Signed out at the application layer, `/profile` returned `401` rather than
+redirecting to `/login`; `/login` returned `200` without PHP source in the
+response. A wrong password returned `401`; a missing `_csrf` returned `419`.
+A correct sign-in returned `303` to `/profile`, which returned `200`. The
+session cookie was reported as `PHPSESSID`, `Path=/`, `Secure`, `HttpOnly`,
+and `SameSite=Lax`; no cookie value is recorded here.
+
+The first session-rotation check reported failure because its checker skipped
+curl's `#HttpOnly_` cookie-jar prefix. The corrected retest confirmed that the
+session ID changed after sign-in and passed; no session ID or hash is recorded.
+The operator's browser check also confirmed the Basic Auth prompt, `/login`,
+and sign-in as the operator's account (user ID 1).
+
+With Basic Auth, none of the following private paths leaked; they returned
+`401` or `403`: `.env.staging`, `config/.env.staging`, `.env`,
+`config/env.php`, `composer.json`, `composer.lock`, `vendor/autoload.php`,
+`src/config/*.php`, `index.php.bak`, `.htpasswd`, `.htaccess`, `.user.ini`,
+`.git/HEAD`, `holding/`, and `releases/…/composer.json`.
+
+**Cache bypass failure, diagnosis, and fix:** The initial unauthenticated
+`/assets/css/app.css` request returned `200`, so the initial check did not
+pass all gate criteria. The operator reports Cloudflare proxies the domain;
+the Hostinger CDN is active but unused because Cloudflare is in front. The
+plain CSS response was a Cloudflare cache hit (about 64,000 seconds old) for a
+copy fetched with credentials; the origin had sent
+`Cache-Control: public, max-age=604800`. A cache-busted CSS request returned
+`401` with `BYPASS`, demonstrating that the origin gate was intact and the
+public response came from the shared cache.
+
+After operator approval, the guarded fix backed up `.htaccess` to
+`holding/htaccess-before-nostore-20261231T041355Z` (mode `0600`) and inserted
+the staging no-store block documented in [`docs/deployment.md`](../../docs/deployment.md)
+after the Basic Auth lines and before `<IfModule mod_rewrite.c>`. With Basic
+Auth, CSS, JS, and `/login` returned `200` with exactly one
+`Cache-Control: private, no-store, max-age=0` header. Cache-busted unauthenticated
+requests for `/`, `/login`, CSS, and JS returned `401`. The operator then
+purged Cloudflare's cache for the CSS and JS URLs.
+
+**Post-purge verification:** Plain unauthenticated requests for `/`, `/login`,
+CSS, and JS all returned `401`; the gate check repeated afterwards still
+returned `401`. Authenticated plain CSS and JS requests returned `200` with
+`no-store` and Cloudflare `BYPASS`, and the CDN did not cache them again.
+`PATCH_OVERALL=PASS` and `VERIFY_OVERALL=PASS`.
+
+**Scope and apex checks:** The operator reports zero files changed outside the
+FinTrack paths since 2026-12-28 14:10 UTC; the `jeda` tree and parent
+`public_html/.htaccess` were unchanged. Staging docroot changes were limited to
+the cutover `index.php` and CSS/JS assets, plus the T165 `.user.ini` and
+`.htaccess` (including this T167 no-store block). All 11 probed apex
+`andritechenthusiast.com/fintrack/...` paths returned `200 text/html` with the
+Hostinger parked-domain title; none contained secret markers or FinTrack
+markers. No FinTrack content was served there.
+
+The initial CSS cache hit is retained here as a failure, not rewritten as a
+first-time pass. The corrected no-store configuration and post-purge checks
+passed; the recorded T167 result is **PASS after the no-store fix**.
 
 ### Known follow-ups before the next release
 
@@ -766,9 +834,22 @@ checks remain **not yet verified** under T167.
   database guard, before production.
 - Failed sign-ins are not application-rate-limited. Staging relies on Basic
   Auth in front; production needs throttling or lockout.
-- The session cookie's `Secure` flag depends on `$_SERVER['HTTPS']`. Verify it
-  in T167 and consider forcing `Secure` in staging and production.
-- Characterize the apex `/fintrack/<dotfile>` `200` responses as part of T167.
+- There is no sign-out control or route in the UI. Add a CSRF-protected POST
+  sign-out that destroys the session.
+- Signed-out `/` and `/profile` return a bare `401`. Redirect them to `/login`
+  with `303` instead.
+- Cloudflare proxies the staging domain. Keep staging no-store, or add a
+  Cloudflare cache rule to bypass cache for `fintrack.andritechenthusiast.com`.
+  Decide the production caching policy: static assets are cacheable only if
+  they are not gated; never cache HTML or authenticated responses.
+- `app.js` is served as `application/x-javascript`; consider `text/javascript`.
+- The host has no `/dev/fd`; operational scripts must not use process
+  substitution (`<(...)` or `>(...)`).
+- The apex `andritechenthusiast.com` serves the Hostinger parked-domain page.
+  This is outside FinTrack; note it only.
+- The session cookie's `Secure` flag was verified on staging by T167. It still
+  depends on `$_SERVER['HTTPS']`; consider forcing `Secure` in staging and
+  production.
 - Review application validation and persistence assumptions under non-strict
   SQL mode; treat this as hardening work, not a blocker for package
   applicability.
