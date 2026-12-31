@@ -285,4 +285,4 @@ plans, tasks, implementation, and reviews MUST comply with it.
 - Unresolved policy questions MUST remain explicit constraints or TODOs rather
   than guessed requirements.
 
-**Version**: 3.0.0 | **Ratified**: TODO(RATIFICATION_DATE): original adoption date unknown | **Last Amended**: 2026-12-31
+**Version**: 3.0.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-31
