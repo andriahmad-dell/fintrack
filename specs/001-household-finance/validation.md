@@ -402,6 +402,125 @@ first-account provisioning, and an application smoke test remain pending.
 Therefore the staging file cutover passed, while application readiness remains
 pending. T165-T169 checkbox states were unchanged at that cutover checkpoint.
 
+## T166 cutover evidence and reconciliation
+
+**Status: PASS; T166 complete.** The following cutover and read-only SSH results
+were provided by the operator for 2026-12-31 and are recorded as supplied; they
+were not independently re-run. The operator reports that hosted checks ran
+read-only over SSH and temporary scripts and the checksum file were deleted
+afterwards; local traceability was a separate Copilot read-only comparison.
+All T166 criteria are MET:
+
+- **MET — T162-T165 complete**: all four task checkboxes are checked in
+  `specs/001-household-finance/tasks.md`.
+- **MET — Verified staging-only backup before cutover**:
+  `fintrack-backups/pre-cutover-20261228T141710Z-N0Uxrj/fintrack.tar`,
+  SHA-256
+  `acf97d90e357d413e462929d71edccdc2b77421be5c2b90359fae0d8901e1a38`.
+  The operator reports all 3,999 archive entries are under the single
+  top-level `fintrack/`, the previous staging document root, including its
+  `.git/`; `fintrack.tar: OK` and a read-only `tar -df` comparison with no
+  differences were also reported. Restore has not been rehearsed.
+- **MET — Explicit approval**: the operator attests that the 2026-12-28
+  cutover was explicitly approved before it ran.
+- **MET — Public allowlist installed**: only the three allowlisted files were
+  installed by the cutover. The seven-file document-root inventory also
+  contains four existing/hosting files. The allowlisted files match the
+  candidate manifest:
+
+  | Public file | SHA-256 |
+  |---|---|
+  | `index.php` | `2118a10d8663876d80030be3f93cc74c92a2037ae6c79a77edb7af3c8bda3cee` |
+  | `assets/css/app.css` | `55212a9b16a0ba4b4b48c8ca5d5206447878bcefca4efb858b6ff0c45eaf3563` |
+  | `assets/js/app.js` | `e19c6df00acd56daea9023207d43b53176222b23c82fb72c5217955f18674155` |
+
+  `.htpasswd` (pre-existing since 2026-12-27) and `staging-check.html`
+  (pre-existing since 2026-12-28 06:42) were not changed. `.htaccess` continued
+  to contain the gate; its LiteSpeed prepend change was made later for T165.
+  `.user.ini` was added for T165 as an inactive fallback.
+- **MET — Private release present and checksummed**: the release is at
+  `fintrack-staging-private/releases/e546b93f/` and contains 238 files. The
+  238-line `C:\fintrack-ops\t166\release-e546b93f.sha256` generated from the
+  candidate manifest has SHA-256
+  `c5c23bf1d5c37ba15d1cfcbf2594bf90c54eafbd441dbd059b40f3f6b0eb852f`;
+  operator-reported `sha256sum -c --strict` returned
+  `RELEASE_CHECKSUMS=PASS`.
+- **Release identity clarification**: the folder is named `e546b93f`, but its
+  content is commit `3f3fd5a`; the folder name is retained as a release label.
+  Of 166 non-vendor files, 126 match `3f3fd5a` byte-for-byte and the remaining
+  40 match after converting Windows CRLF line endings to LF. No content differs
+  from `3f3fd5a`; none of the three public files matches only `e546b93`.
+  The candidate's recorded local diffs were line endings. The `composer.json`
+  classmap change is committed in `3f3fd5a`.
+- **MET — Password gate preserved**: the existing access gate remained in
+  place, `.htpasswd` was not changed, and the staging `.htaccess` still
+  contained the gate.
+- **MET — Unrelated sites preserved**: the operator reports zero changed files
+  under `domains/andritechenthusiast.com` outside FinTrack paths since
+  2026-12-28 14:10 UTC, zero changes under
+  `domains/jeda.andritechenthusiast.me` since that time, and no change to the
+  parent `public_html/.htaccess` (last modified 2026-12-27). Reported HTTP
+  results: main site `200`, `/jeda/` `200`, and
+  `jeda.andritechenthusiast.me` `302`.
+
+**MET — Later T165 change is separate**: the `<IfModule LiteSpeed>`
+`php_value auto_prepend_file` addition was made after the cutover; it does not
+change the T166 cutover scope or the reported preservation of the gate.
+
+**File cutover verified; application readiness remains pending.** Migrations,
+first-user provisioning, and an application smoke test remain outstanding.
+For T167, the operator reports that the subdomain returns `403` for
+`.htpasswd`, `.user.ini`, and `.htaccess`, authenticated and unauthenticated.
+At apex `/fintrack/`, each returns `200`, but none of the response bodies
+matches the corresponding file hash. Characterizing those apex responses
+remains open under T167.
+
+## MariaDB migration package rehearsal (local; not import approval)
+
+This package is separate from the hosted release candidate above. Its copied
+location is `C:\fintrack-ops\packages\fintrack-mariadb-fresh-v1\`; all 16
+migration files were verified against `manifest.json`, whose SHA-256 is
+`71a37ede0c656c4b8245ce64bed745b9215a4a1ef191638e3f2f12a083c757e4`.
+The manifest source commit is `e546b93ff7f8…`; the package is for fresh
+MariaDB installations only.
+
+| Order | Migration | SHA-256 |
+|---:|---|---|
+| 1 | `001_initial_schema.sql` | `d8c8d7be3b1f89d5444741b87e5efc69f85a9b4fcb547a4d12869091ddf847f0` |
+| 2 | `002_profiles.sql` | `ae8f0ce125967ad049ac10d33cfb4d1c76148f1130bdcc023cf6f08607dbf95a` |
+| 3 | `003_bills.sql` | `a28016208793c12be2fd6c0e0edacb68fdfb9dfb7841d5b68e4d1454b0b1da52` |
+| 4 | `004_payslip_review.sql` | `0482e0ffda4ebef032dbc3bd8ccfdabecb6ef45be719c2eb218c02c7749afb96` |
+| 5 | `005_consumption.sql` | `a7f39eb2fb4f446a5e0cd3e0d11c9b77996684f0568ff888e2516851e5ec5210` |
+| 6 | `006_rentals.sql` | `086b06b9cba4ce0e0a4d02624e895aa194969f63468071d73ae2548c6a9e7c3c` |
+| 7 | `007_goals.sql` | `d879515853c488c59e4953f81d2c81cb4d0785b5ceea7732930e263b8b876055` |
+| 8 | `008_contributions.sql` | `4479a5ec56af2a047bacc6a59af2ed499879540ff4ecf5f34ea30d57be8c28e6` |
+| 9 | `009_goal_progress_audit.sql` | `c47fd4a2821f9c68dc50e0e26af8331f20a7fe492ad0a134f7416c77e56bad22` |
+| 10 | `010_report_periods.sql` | `a2ae1b51d710f981325656dec1083d5a0e8d3ea1ceefad8c64bfe61463651400` |
+| 11 | `011_record_change_audit.sql` | `03d6c6d3aba58bde598bd050ce39e1b77cd837b431cf5d3399e41f5bcad37e30` |
+| 12 | `012_budget_line_retirement.sql` | `558e0477f18b4e239cf69ea45a9bc5c56d53cfdd03a1a6b95a7f5e58ae6438f` |
+| 13 | `013_income_void_status.sql` | `26127aefd6b69fc840ba416ffe214019671771478a0df22e251d24e40937b550` |
+| 14 | `mariadb/014_bill_cancellation_status.sql` | `4ef1076aaaea867105170705ab00bfbb86f5f8e23b4bca20a47ba0991f099815` |
+| 15 | `015_rental_property_archive.sql` | `3aa8096958578ea153614032f618fcfcfdcf5744d2aa25fea414777cf962f537` |
+| 16 | `mariadb/016_zakat_estimates.sql` | `97584c89deaded20409f70dee9a72fc96ec775e33316a84f6904ae8b67d0f2ca` |
+
+Local rehearsal on `12.3.4-MariaDB-ubu2404` ran migrations `001`-`016` once
+with zero SQL warnings. The session SQL mode was
+`NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION`; schema defaults were
+`utf8mb4` / `utf8mb4_unicode_ci`. Bill cancellation and CHECK behavior, plus
+Zakat current/historical uniqueness, independent-key, and replacement checks,
+passed; synthetic DML was rolled back. Migration `014` uses
+`DROP CONSTRAINT ck_bills_settlement_fields`. Migration `016` defines generated
+`current_period` using `RTRIM(period)`.
+
+No application smoke test ran against this schema. The test-only guard in
+`tests/Support/ZakatMySqlTarget.php` rejects variant `016` at line 138;
+runtime Zakat queries do not read `current_period`. The MariaDB CLI TLS warning
+remains unresolved, and hosted migration-session settings are unverified.
+This local rehearsal is not authorization to import. T169 may import only this
+package, and only after T168; never import
+`src/persistence/migrations` directly to MariaDB because its `014` and `016`
+versions fail there.
+
 ### Known follow-ups before the next release
 
 - `public/index.php` hardcodes `releases/e546b93f`, which breaks local runs;
@@ -420,3 +539,12 @@ pending. T165-T169 checkbox states were unchanged at that cutover checkpoint.
   uploads disabled until a hosted OCR approach is decided.
 - The private root can be reduced from mode `0711` to `0700` because the web
   process owner matches.
+- Merge the MariaDB-compatible `014` and `016` into the repository migrations
+  (both forms also work on MySQL 8), then update the `ZakatMySqlTarget` guard so
+  repository migrations and the import package stay identical.
+- Build future releases with `git archive <commit>` to preserve LF line endings
+  and name each release folder after that exact commit.
+- The first `users` row has no provisioning procedure yet;
+  `provision-profile` requires an existing user ID. Define and review the
+  first-user procedure before T167's sign-in check.
+- Characterize the apex `/fintrack/<dotfile>` `200` responses as part of T167.

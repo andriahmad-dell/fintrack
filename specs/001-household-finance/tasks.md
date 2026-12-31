@@ -975,7 +975,7 @@ authorize deployment, cutover, or database import.
   injection, private sibling readability, and private storage outside all
   public roots only after separate explicit approval; record sanitized evidence
   and unresolved hosting limits in `specs/001-household-finance/validation.md`
-- [ ] T166 After T162-T165 and a verified staging-only backup, perform an
+- [X] T166 After T162-T165 and a verified staging-only backup, perform an
   explicitly approved FinTrack-only file cutover; install only the three
   allowlisted public files and the private release in
   `fintrack-staging-private/releases/e546b93f/`, preserving the existing
@@ -995,8 +995,8 @@ authorize deployment, cutover, or database import.
 
 **Local completion criteria**: T162-T164 require a checksummed candidate,
 Docker-Linux-only package verification, and a runbook that states the limits of
-prior checks. T165 is complete from operator-provided web-runtime evidence;
-T166-T169 remain pending their separate approvals and acceptance evidence.
+prior checks. T165 and T166 are complete from operator-provided evidence;
+T167-T169 remain pending their separate approvals and acceptance evidence.
 
 **T162 verification**: `bin/package-hostinger-staging.ps1` created
 `C:\fintrack-staging-package-e546b93f-20261229` without copying the checkout's
