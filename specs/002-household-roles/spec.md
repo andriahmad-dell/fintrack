@@ -193,9 +193,14 @@ translation coverage, and preservation of entered financial data.
    sign-in page, **Then** the interface uses a supported browser language or
    defaults to Bahasa Indonesia.
 2. **Given** a user is filling in a form, **When** they switch language,
-   **Then** entered values remain intact or the user is warned before any loss.
+   **Then** with JavaScript available, all entered and unsaved non-password
+   input remains on the same page; without JavaScript, it is preserved or the
+   user is warned before it is lost. Password fields are never preserved or
+   refilled, and the user is warned before a switch clears one.
 3. **Given** a user selects a language while signed in, **When** they return
-   later, **Then** their selected language is retained for their account.
+   later on a device whose browser preference differs, **Then** their saved
+   account language takes precedence; if no account language was saved, the
+   device's current selection becomes the initial account language.
 4. **Given** a translation is missing, **When** the translation quality check
    runs, **Then** the check reports the missing translation and the interface
    never displays a raw translation key.
@@ -279,8 +284,10 @@ motion enabled; compare steps with the Feature 001 baseline.
   denial does not disclose whether the record exists.
 - A member attempts to change their own role or another member's role; the
   action is refused and the single-manager rule is preserved.
-- A language is switched mid-form; inputs are retained or the user is warned
-  before they can be lost.
+- A language is switched mid-form; with JavaScript, entered and unsaved
+  non-password input remains on the same page; without JavaScript, it is
+  preserved or the user is warned before loss. Password fields are never
+  preserved or refilled, and the user is warned before a switch clears one.
 - A translation is missing; automated checks fail and a raw key is never shown.
 - A household contains only its manager; the manager's workflows remain
   complete without member-only controls.
@@ -325,19 +332,29 @@ motion enabled; compare steps with the Feature 001 baseline.
   sign-in and returned to the originally requested safe internal page after
   successful sign-in. Unsafe and external return targets MUST be rejected.
 - **FR-010**: Repeated failed sign-ins MUST be throttled or locked out by both
-  account and attempt source. Responses MUST NOT reveal whether an account
-  exists.
-- **FR-011**: Every request MUST be authorized against the household, the
-  user's role, account status, and active delegations; hiding controls MUST
-  NOT substitute for authorization. The manager MUST be able to access all
-  household records. Sessions MUST be rotated on sign-in and whenever a user's
-  role or delegations change. A member whose access is removed MUST be denied
-  and signed out on their next request. Session cookies MUST use `Secure`,
-  `HttpOnly`, and `SameSite` flags.
+  account and attempt source. Source identification MUST rely on trusted
+  hosting or proxy information, not arbitrary client-supplied forwarding
+  values. Responses MUST NOT reveal whether an account exists. The plan MUST
+  define the attempt thresholds, cooldowns, and lockout-recovery policy before
+  implementation.
+- **FR-011**: Every request, including full-page, partial/asynchronous, and
+  state-changing requests, MUST be authorized against the household, the user's
+  role, account status, and active delegations; hiding controls MUST NOT
+  substitute for authorization. The manager MUST be able to access all
+  household records. State-changing requests MUST be protected against
+  cross-site request forgery. Sessions MUST be rotated on sign-in and whenever
+  a user's role or delegations change. A member whose access is removed MUST
+  be denied and signed out on their next request. Session cookies MUST use
+  `Secure`, `HttpOnly`, and `SameSite` flags. Sensitive financial data MUST
+  NOT appear in public pages, URLs, error messages, analytics, or logs. The
+  plan MUST define session expiration/idle-timeout behavior and the `SameSite`
+  cookie mode before implementation.
 - **FR-012**: Each delegation MUST identify its member, period, limit, and
   allowed subset of cost categories and/or specific recurring bills. The
   manager MAY opt into automatic monthly renewal with the same limit and scope;
-  the manager MUST be able to pause or revoke future periods.
+  the manager MUST be able to pause or revoke future periods. The plan MUST
+  specify the time zone and inclusive/exclusive start and end boundaries used
+  to determine whether a delegation period is active.
 - **FR-013**: A member MUST read and write only delegated budgets and their
   related spending or bill-payment records. Feature 002 delegations MUST NOT
   grant access to salary, payslips, income, accounts and balances, rentals,
@@ -383,21 +400,32 @@ motion enabled; compare steps with the Feature 001 baseline.
 - **FR-023**: Users MUST be able to update display name, photo, and password
   using the corresponding Feature 001 validation and security rules. The menu
   MUST be keyboard-accessible and usable on phone screens.
-- **FR-024**: The interface MUST be available in Bahasa Indonesia and English.
-  Users MUST be able to switch language on sign-in and in the profile menu.
-  Switching MUST preserve unsaved input or warn before it is lost.
+- **FR-024**: The interface MUST be available in Bahasa Indonesia (`id`) and
+  English (`en`). Users MUST be able to switch language on sign-in and in the
+  profile menu.
+  With JavaScript available, switching MUST keep all entered and unsaved
+  non-password input on the same page. Without JavaScript, switching MUST
+  preserve that input or warn the user before it is lost. Password fields MUST
+  never be preserved or refilled; the user MUST be warned before a switch
+  clears one.
 - **FR-025**: Before sign-in, the language choice MUST be remembered on the
-  device. Its default MUST follow a supported browser language and otherwise
-  fall back to Bahasa Indonesia. After sign-in, the choice MUST be saved per
-  user.
+  device. Its default MUST match the browser's preferred language when its
+  primary language is English (`en`) or Bahasa Indonesia (`id`), regardless of
+  region subtag; otherwise, including when no supported preference is
+  available, it MUST default to Bahasa Indonesia. After sign-in, an existing
+  per-user language choice MUST take precedence; if none exists, the device's
+  current selection MUST become the user's initial choice. The selected
+  language MUST be saved per user.
 - **FR-026**: Every interface string, validation message, notice or email,
   help text, page title, and accessible label MUST have both translations.
   Automated checks MUST detect missing translations, and raw translation keys
   MUST never be displayed.
-- **FR-027**: Money MUST remain in IDR using one documented format. Dates and
-  month names MUST follow the selected language. User-entered financial data
-  MUST NOT be machine-translated; names and notes MUST be displayed exactly as
-  entered.
+- **FR-027**: Money MUST remain in IDR using one documented format. The plan
+  MUST document concrete currency and date-format examples for both languages,
+  including currency placement, digit grouping, decimal separators, and date
+  order. Dates and month names MUST follow the selected language. User-entered
+  financial data MUST NOT be machine-translated; names and notes MUST be
+  displayed exactly as entered.
 - **FR-028**: The help center MUST provide concise manager and member guidance
   for budgets, bills, transactions, accounts, payslips, rentals, zakat
   estimates, goals, reports, and delegations.
@@ -417,9 +445,12 @@ motion enabled; compare steps with the Feature 001 baseline.
 - **FR-033**: Common actions MUST support quick add, inline edit, filtering,
   sorting, and clear success/error feedback, including confirmation toasts.
   Motion MUST be brief and respect reduced-motion preferences.
-- **FR-034**: Every core create, read, update, and delete action MUST remain
-  usable if JavaScript fails; enhanced interactions MUST be progressive
-  enhancements.
+- **FR-034**: Core create, read, update, and delete actions MUST remain usable
+  if JavaScript fails, including member-account management, delegation
+  creation/change/revocation, spending and bill-payment records, and profile
+  updates. Sign-in, sign-out, and language selection MUST also remain usable
+  without JavaScript. Enhanced interactions MUST be progressive enhancements
+  and MUST NOT be prerequisites for these actions.
 - **FR-035**: Every page MUST conform to WCAG 2.2 Level AA, including visible
   focus, accessible names, keyboard operation, and reduced-motion support.
 - **FR-036**: Feature 001 and Feature 002 MUST be released to production
@@ -428,9 +459,9 @@ motion enabled; compare steps with the Feature 001 baseline.
 
 ### Release-Readiness Requirements Carried Over from 001
 
-- **RR-001**: The production Cloudflare caching policy MUST prevent shared
-  caching of authenticated, personalized, and HTML responses. Static assets
-  may be cached only when they are not gated.
+- **RR-001**: Shared caches MUST NOT store authenticated, personalized, or HTML
+  responses in any environment. The production Cloudflare caching policy MUST
+  enforce this rule. Static assets may be cached only when they are not gated.
 - **RR-002**: The production JavaScript asset `app.js` MUST be served as
   `text/javascript`.
 - **RR-003**: Release cutover and rollback scripts MUST be corrected and
@@ -508,8 +539,10 @@ motion enabled; compare steps with the Feature 001 baseline.
 - **SC-007**: Every page conforms to WCAG 2.2 Level AA; the check includes
   keyboard access, visible focus, accessible names, and reduced-motion
   preferences.
-- **SC-008**: All core create, read, update, and delete tasks can be completed
-  with JavaScript disabled.
+- **SC-008**: Sign-in, sign-out, language selection, and core create, read,
+  update, and delete tasks for member accounts, delegations, spending and
+  bill-payment records, and profile updates can be completed with JavaScript
+  disabled.
 - **SC-009**: Core pages work at 360 CSS pixels wide without horizontal
   scrolling.
 - **SC-010**: The same representative monthly entry task requires fewer
@@ -543,8 +576,8 @@ motion enabled; compare steps with the Feature 001 baseline.
   external SQL seed is revised for the household model; there is no real
   production financial data to migrate before release.
 - The plan will document how WCAG 2.2 Level AA conformance is assessed.
-- The plan will set and document failed-attempt thresholds and cooldowns for
-  account and source throttling.
+- The plan will document failed-attempt thresholds, cooldowns, and lockout
+  recovery for account and source throttling.
 - The 90% usability target applies to a representative sample of managers and
   members performing role-appropriate common tasks.
 - Category retirement or renaming does not silently broaden an existing
