@@ -688,6 +688,56 @@ lines ordered by table name and column position. The hosted schema now matches
 the package plan; application readiness still requires first-user provisioning
 and T167's authenticated flow and access checks.
 
+## Staging first-user provisioning
+
+**Status: PASS; staging first user provisioned.** The operator reports
+explicitly approving first-user provisioning and running a guarded script over
+SSH on 2026-12-31. The script was standalone because `scripts/` is not in the
+hosted release and `scripts/provision-profile.php` has no staging-database
+guard. This is operator-provided evidence and was not independently re-run.
+
+**Method and safeguards:** Phase 1 checked the environment guard, expected
+database, all 36 tables, and that `users` and `user_profiles` were empty; it
+wrote nothing and closed the connection. The operator entered the email and
+optional display name, and entered the password twice using hidden input.
+Inputs were validated before writes: email was ASCII, at most 254 characters,
+validated with `FILTER_VALIDATE_EMAIL`, and stored lowercase; display name was
+optional UTF-8 up to 120 characters; password was at least 12 UTF-8 characters
+and the confirmation was compared with `hash_equals`. The operator then typed
+the exact confirmation `CREATE FIRST USER u952857351_fintrackstage`.
+
+Phase 2 used a fresh connection, repeated the guards, and performed both
+inserts in one transaction: an active `users` row with the current timestamp,
+then a `user_profiles` row with the owner ID, display name, Argon2id password
+hash using PHP defaults, and password-update timestamp. Before commit, the
+script verified the login-lookup shape, `password_verify`, and exact row
+counts; any failure rolled back.
+
+```text
+ENV_GUARD                  PASS
+PHASE1                     PASS (36 tables; users and user_profiles empty; nothing written; connection closed)
+INPUTS                     PASS
+PHASE2_RECHECK             PASS (fresh connection; still first user)
+USER_ID                    1
+USER_STATUS                active
+PROFILE_ROWS               1 (session_version 1)
+HASH_ALGORITHM             argon2id (hash not printed)
+LOGIN_LOOKUP_VERIFY        PASS (password_verify against stored hash)
+PROVISION_OVERALL          PASS (committed)
+CLEANUP=PASS
+EXIT=0
+```
+
+The account is referred to here only as **the operator's account (user ID 1)**.
+The private log is `holding/first-user-20261231T033253Z.log` (mode `0600`).
+Undo was not used; if needed, the operator reports it is a guarded,
+single-transaction delete of the profile and user by ID and email. Foreign keys
+block deletion if dependent data exists.
+
+This verifies the provisioning script's database lookup and password check,
+not the HTTPS sign-in flow. The hosted sign-in flow, session cookie, and access
+checks remain **not yet verified** under T167.
+
 ### Known follow-ups before the next release
 
 - `public/index.php` hardcodes `releases/e546b93f`, which breaks local runs;
@@ -711,9 +761,13 @@ and T167's authenticated flow and access checks.
   repository migrations and the import package stay identical.
 - Build future releases with `git archive <commit>` to preserve LF line endings
   and name each release folder after that exact commit.
-- The first `users` row has no provisioning procedure yet;
-  `provision-profile` requires an existing user ID. Define and review the
-  first-user procedure before T167's sign-in check.
+- The repository has no supported first-user path. Add a guarded
+  `provision-first-user` mode, or ship `scripts/` with a staging/production
+  database guard, before production.
+- Failed sign-ins are not application-rate-limited. Staging relies on Basic
+  Auth in front; production needs throttling or lockout.
+- The session cookie's `Secure` flag depends on `$_SERVER['HTTPS']`. Verify it
+  in T167 and consider forcing `Secure` in staging and production.
 - Characterize the apex `/fintrack/<dotfile>` `200` responses as part of T167.
 - Review application validation and persistence assumptions under non-strict
   SQL mode; treat this as hardening work, not a blocker for package
