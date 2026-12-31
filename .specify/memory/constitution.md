@@ -37,8 +37,21 @@ Sync Impact Report
 All account, salary, payslip, household expense, mortgage, bank balance, rental
 income, goal, and donation data is sensitive personal financial data.
 
-- Authentication is mandatory, and server-side authorization MUST prevent one
-  user from accessing another user's records.
+- Every request MUST be authorized on the server against the household, the
+  user's role, and the active delegations. Hiding links or menus MUST NOT be
+  treated as authorization.
+- The manager owns all household financial data and MUST be able to see full
+  detail of every delegated budget, including members' line items.
+- Members MUST read and write only records within an active delegation granted
+  to them. They MUST NOT see salary, payslips, income, accounts and balances,
+  rentals, zakat, goals, or other members' delegations unless the manager has
+  explicitly delegated that record type.
+- Each record MUST retain who created it and who last changed it. Revoking a
+  delegation MUST NOT remove that history.
+- Member accounts MUST be created or invited only by the manager.
+- Authentication MUST provide sign-out, throttling or lockout of failed
+  sign-ins, session rotation on sign-in and role change, and cookies with
+  `Secure`, `HttpOnly`, and `SameSite` flags.
 - Private data MUST NOT appear in public pages, URLs, error messages, analytics,
   or logs.
 - The application MUST NOT store or request bank login credentials. Live
@@ -125,7 +138,8 @@ reconciled without exposing source documents.
 ### V. Runtime and Hosting Compatibility
 
 The application MUST use PHP and MySQL, local development MUST use Laragon, and
-production deployment MUST target the user's Hostinger plan.
+production deployment MUST target the user's Hostinger plan. The application
+MUST run behind Cloudflare.
 
 - Exact PHP, MySQL, extension, and resource-limit compatibility MUST be verified
   for local and production environments before implementation relies on them.
@@ -133,9 +147,12 @@ production deployment MUST target the user's Hostinger plan.
   Planning MUST record verified version and plan capabilities.
 - Local, test, and production configuration MUST remain separate so production
   credentials and data cannot be used or exposed during local development.
+- Authenticated, personalized, or HTML responses MUST NOT be stored in shared
+  caches.
 
 Rationale: Runtime and hosting constraints are deployment acceptance criteria,
-not implementation details to guess.
+not implementation details to guess. Shared-cache controls are required to
+keep authenticated and private household responses from being served to others.
 
 ### VI. Reliable Testing and Maintainable Implementation
 
@@ -176,21 +193,47 @@ recovery possible when a deployment fails.
 
 ### VIII. Focused Scope and Usable Experience
 
-The first release MUST focus on one person's household finances: salary, rental
-and other income, bills, personal/family expenses, mortgage, account balances,
-goals, monthly reports/dashboard, launch-time historical data established by
-the private external SQL seed, and configurable income-zakat estimates with
-contribution records. The app MUST NOT provide CSV/Excel workbook import.
+FinTrack serves exactly one household. The household MUST have exactly one
+manager, who owns all household financial data, and MAY have optional members
+whose access is limited to budgets the manager explicitly delegates, plus any
+other record types the manager separately delegates under Principle I. The
+first release MUST support salary, rental and other income, bills, personal/family
+expenses, mortgage, account balances, goals, monthly reports/dashboard,
+launch-time historical data established by the private external SQL seed, and
+configurable income-zakat estimates with contribution records. The app MUST NOT
+provide CSV/Excel workbook import.
 
-- Direct bank integrations, investment trading, tax filing, multi-user
-  collaboration, and other major scope expansions REQUIRE explicit user
-  approval.
+- Public sign-up and collaboration between households MUST NOT be supported.
+  Direct bank integrations, investment trading, tax filing, and other major
+  scope expansions REQUIRE explicit user approval.
 - Monthly workflows MUST be understandable and efficient.
 - Totals, trends, categories, and goal progress MUST be presented clearly.
 - Important assumptions and data limitations MUST remain visible.
 
-Rationale: A narrow, understandable release protects users from scope-driven
-complexity and keeps the household workflow usable.
+Rationale: A single-household model gives one manager clear ownership while
+allowing members narrowly delegated participation without cross-household
+collaboration or loss of financial accountability.
+
+### IX. Accessible, Bilingual, Helpful Interface
+
+- The entire interface MUST be available in Bahasa Indonesia and English.
+  Users MUST be able to switch languages at any time without losing their work.
+  User-entered financial data MUST NOT be machine-translated. Money MUST remain
+  in IDR and use one documented format; dates MUST follow the selected language.
+- Every page MUST meet the accessibility standard selected and documented in
+  the plan, including visible focus, accessible names, keyboard operation, and
+  respect for reduced-motion preferences.
+- Core create, read, update, and delete actions MUST continue to work if
+  JavaScript fails. Interactivity MUST use progressive enhancement.
+- Front-end libraries MUST be vendored into the repository with pinned
+  versions, checksums, and licenses, served from the application's own origin,
+  and compatible with a same-origin Content Security Policy.
+- Contextual help MUST explain fields and workflows and MUST be available in
+  both languages.
+
+Rationale: A bilingual, accessible, and resilient interface makes essential
+household workflows understandable and operable without sacrificing privacy,
+data integrity, or supply-chain control.
 
 ## Additional Constraints
 
@@ -201,8 +244,10 @@ complexity and keeps the household workflow usable.
   resource limits, and Hostinger plan capabilities.
 - No legal requirement or religious ruling MUST be inferred from the constitution.
   Any such requirement MUST be explicitly supplied and verified during planning.
-- The constitution MUST NOT define feature specifications or implementation
-  choices that belong in a plan.
+- The constitution MUST NOT define feature specifications or detailed
+  implementation choices that belong in a plan. The principles MAY set
+  non-negotiable security, hosting, accessibility, and supply-chain constraints;
+  plans MUST select designs that comply with them.
 
 ## Development Workflow
 
@@ -240,4 +285,4 @@ plans, tasks, implementation, and reviews MUST comply with it.
 - Unresolved policy questions MUST remain explicit constraints or TODOs rather
   than guessed requirements.
 
-**Version**: 2.0.0 | **Ratified**: TODO(RATIFICATION_DATE): original adoption date unknown | **Last Amended**: 2026-12-18
+**Version**: 3.0.0 | **Ratified**: TODO(RATIFICATION_DATE): original adoption date unknown | **Last Amended**: 2026-12-31
