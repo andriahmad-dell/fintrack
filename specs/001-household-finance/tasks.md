@@ -988,16 +988,15 @@ authorize deployment, cutover, or database import.
   for engine/version, schema identity/emptiness/history, SQL mode, charset and
   collation; record whether a tested migration package is applicable in
   `specs/001-household-finance/validation.md`
-- [ ] T169 Import a separately approved migration package only after T168,
+- [X] T169 Import a separately approved migration package only after T168,
   an approved backup, and an explicit import authorization; stop on the first
   SQL error or unexpected warning and never replay against a partial or
   unknown schema
 
 **Local completion criteria**: T162-T164 require a checksummed candidate,
 Docker-Linux-only package verification, and a runbook that states the limits of
-prior checks. T165, T166, and T168 are complete from operator-provided
-evidence; T167 and T169 remain pending their separate approvals and acceptance
-evidence.
+prior checks. T165, T166, T168, and T169 are complete from operator-provided
+evidence; T167 remains pending its separate approval and acceptance evidence.
 
 **T162 verification**: `bin/package-hostinger-staging.ps1` created
 `C:\fintrack-staging-package-e546b93f-20261229` without copying the checkout's

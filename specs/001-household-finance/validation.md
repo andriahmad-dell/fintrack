@@ -600,12 +600,93 @@ approval.** Compared with the local rehearsal recorded above:
   only, with no global privileges beyond `USAGE`; the operator's migration
   and runtime privilege checks passed.
 
-T169 remains separately gated. Import still requires an approved backup and
-explicit import authorization. If approved, use only
-`fintrack-mariadb-fresh-v1` after this T168 preflight; do not import the
-repository's MariaDB-incompatible `014` and `016` directly. The host and
-rehearsal both use non-strict SQL mode; the application must not rely on the
-database to reject invalid or truncated values.
+At the time of this preflight, T169 remained separately gated; its later
+execution is recorded below. Use only `fintrack-mariadb-fresh-v1` after T168;
+do not import the repository's MariaDB-incompatible `014` and `016` directly.
+The host and rehearsal both use non-strict SQL mode; the application must not
+rely on the database to reject invalid or truncated values.
+
+## T169 hosted migration import
+
+**Status: PASS; T169 complete.** The operator reports explicitly authorizing
+the import in chat on 2026-12-31: “I approve the T169 import of
+fintrack-mariadb-fresh-v1 into u952857351_fintrackstage”. This is an
+operator-provided record and was not independently re-run. The import used a
+two-phase PHP 8.3 CLI script over SSH. Credentials came from the private
+settings loader; no password was printed or passed as a command argument.
+
+**Import safeguards:** Phase 1 wrote nothing. It verified the manifest SHA-256
+and all 16 file hashes, parsed statements with an SQL-aware splitter, rejected
+statements outside `CREATE TABLE`, `ALTER TABLE`, `CREATE`/`DROP INDEX`,
+`INSERT`, `UPDATE`, `DELETE`, and session-only `SET`, and rejected `DELIMITER`
+and executable `/*!` comments. It also checked the environment, server
+version, database name, SQL mode, and empty schema. Phase 2 ran only after the
+operator typed the exact import confirmation. It opened a fresh connection,
+repeated the guards, wrote a pre-import snapshot, then applied the ordered
+package, stopping on the first error, warning, or note before verifying the
+result.
+
+**Attempt history:**
+
+1. `holding/t169-import-20261231T025753Z.log`: Phase 1 dry run only; the
+   operator declined the confirmation, so nothing was written. Its 16-file,
+   46-statement, 36-table plan matched the local cross-check.
+2. `holding/t169-import-20261231T030001Z.log`: the first Phase 2 query failed
+   with `2006 MySQL server has gone away` after the prompt-idle connection
+   expired. It failed before the snapshot or any import statement, so nothing
+   was written. The script was fixed to close before prompting, then reconnect
+   and re-check.
+3. `holding/t169-import-20261231T030856Z.log`: PASS, as recorded below.
+
+```text
+PHASE1                       PASS (nothing written; connection closed)
+PHASE2_RECHECK               PASS (fresh connection; same server, database, SQL mode; schema still empty)
+PREIMPORT_SNAPSHOT           PASS t169-preimport-20261231T030856Z.txt sha256=276713e54c374a704acb223f0878881185366778706c115d7f37fd18342a06da
+APPLIED                      migrations/001_initial_schema.sql (9 stmts)
+APPLIED                      migrations/002_profiles.sql (2 stmts)
+APPLIED                      migrations/003_bills.sql (2 stmts)
+APPLIED                      migrations/004_payslip_review.sql (1 stmts)
+APPLIED                      migrations/005_consumption.sql (1 stmts)
+APPLIED                      migrations/006_rentals.sql (14 stmts)
+APPLIED                      migrations/007_goals.sql (2 stmts)
+APPLIED                      migrations/008_contributions.sql (2 stmts)
+APPLIED                      migrations/009_goal_progress_audit.sql (1 stmts)
+APPLIED                      migrations/010_report_periods.sql (1 stmts)
+APPLIED                      migrations/011_record_change_audit.sql (1 stmts)
+APPLIED                      migrations/012_budget_line_retirement.sql (1 stmts)
+APPLIED                      migrations/013_income_void_status.sql (1 stmts)
+APPLIED                      migrations/mariadb/014_bill_cancellation_status.sql (3 stmts)
+APPLIED                      migrations/015_rental_property_archive.sql (2 stmts)
+APPLIED                      migrations/mariadb/016_zakat_estimates.sql (3 stmts)
+TABLE_COUNT                  36
+TABLES_MATCH_PLAN            PASS
+FK_COUNT                     70
+CHECK_COUNT                  45
+INDEX_COUNT                  144
+VIEW_ROUTINE_TRIGGER_EVENT   0/0/0/0
+GENERATED_current_period     zakat_estimates: case when `status` = 'current' then rtrim(`period`) else NULL end
+ROWS                         all tables empty
+COLUMN_FINGERPRINT_SHA256    37a2fcc0371d79b3b27ddada9619d2b5051e80cf82173af9067f9fccb857faee
+IMPORT_OVERALL               PASS
+CLEANUP=PASS
+EXIT=0
+```
+
+The pre-import snapshot was mode `0600` in `holding/` and records the server,
+database, SQL mode, schema defaults, zero object counts, and package manifest
+hash. The schema was empty before import as confirmed by T168 and both import
+guards. The rollback was not needed; restoring this snapshot means dropping
+every object in the staging schema, as the guarded rollback script does.
+
+**Staging schema baseline for future comparison:** 36 tables, 70 foreign keys,
+45 CHECK constraints, 144 indexes, and no views, routines, triggers, or events.
+Column fingerprint SHA-256:
+`37a2fcc0371d79b3b27ddada9619d2b5051e80cf82173af9067f9fccb857faee`.
+The fingerprint hashes
+`TABLE|COLUMN|COLUMN_TYPE|IS_NULLABLE|COLUMN_DEFAULT|EXTRA|GENERATION_EXPRESSION|COLLATION_NAME`
+lines ordered by table name and column position. The hosted schema now matches
+the package plan; application readiness still requires first-user provisioning
+and T167's authenticated flow and access checks.
 
 ### Known follow-ups before the next release
 
@@ -637,3 +718,8 @@ database to reject invalid or truncated values.
 - Review application validation and persistence assumptions under non-strict
   SQL mode; treat this as hardening work, not a blocker for package
   applicability.
+- Every future schema change needs a MariaDB-tested, numbered migration
+  package and a migration-history mechanism; none exists yet. Never replay
+  `001`-`016` against this schema.
+- Compare the production schema against this baseline using object counts and
+  the column fingerprint.
