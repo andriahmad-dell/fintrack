@@ -984,7 +984,7 @@ authorize deployment, cutover, or database import.
   remain blocked, authenticated `/login` flow and assets work, private files
   are inaccessible, and only FinTrack staging paths changed; record sanitized
   results in `specs/001-household-finance/validation.md`
-- [ ] T168 Perform an explicitly approved read-only Hostinger database preflight
+- [X] T168 Perform an explicitly approved read-only Hostinger database preflight
   for engine/version, schema identity/emptiness/history, SQL mode, charset and
   collation; record whether a tested migration package is applicable in
   `specs/001-household-finance/validation.md`
@@ -995,8 +995,9 @@ authorize deployment, cutover, or database import.
 
 **Local completion criteria**: T162-T164 require a checksummed candidate,
 Docker-Linux-only package verification, and a runbook that states the limits of
-prior checks. T165 and T166 are complete from operator-provided evidence;
-T167-T169 remain pending their separate approvals and acceptance evidence.
+prior checks. T165, T166, and T168 are complete from operator-provided
+evidence; T167 and T169 remain pending their separate approvals and acceptance
+evidence.
 
 **T162 verification**: `bin/package-hostinger-staging.ps1` created
 `C:\fintrack-staging-package-e546b93f-20261229` without copying the checkout's

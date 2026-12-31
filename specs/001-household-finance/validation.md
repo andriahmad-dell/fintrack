@@ -521,6 +521,92 @@ package, and only after T168; never import
 `src/persistence/migrations` directly to MariaDB because its `014` and `016`
 versions fail there.
 
+## T168 hosted database preflight
+
+**Status: PASS; T168 complete.** The following results were provided by the
+operator from the approved, one-time read-only SSH preflight on 2026-12-31; they
+were not independently re-run. PHP 8.3 CLI and PDO loaded the private staging
+settings without printing secrets. Before connecting, the operator checked the
+staging loader, `APP_ENV=staging`, and the expected database name. The script
+set the session transaction read-only, started a read-only transaction, ran
+only `SELECT`/`SHOW` statements, then rolled back. The temporary script was
+deleted (`CLEANUP=PASS`, `EXIT=0`).
+
+```text
+ENV_LOADED                       PASS
+DB_CONNECT                       PASS
+SESSION_READ_ONLY                PASS
+SERVER_VERSION                   12.3.4-MariaDB-log
+VERSION_COMMENT                  MariaDB Server
+DATABASE                         u952857351_fintrackstage
+DATABASE_MATCH                   PASS
+GLOBAL_SQL_MODE                  NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION
+SESSION_SQL_MODE                 NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION
+CHARACTER_SET_SERVER             utf8mb4
+COLLATION_SERVER                 utf8mb4_unicode_ci
+CHARACTER_SET_DATABASE           utf8mb4
+COLLATION_DATABASE               utf8mb4_unicode_ci
+CHARACTER_SET_CLIENT             utf8mb4
+CHARACTER_SET_CONNECTION         utf8mb4
+COLLATION_CONNECTION             utf8mb4_unicode_ci
+CHARACTER_SET_RESULTS            utf8mb4
+DEFAULT_STORAGE_ENGINE           InnoDB
+LOWER_CASE_TABLE_NAMES           0
+EXPLICIT_DEFAULTS_FOR_TIMESTAMP  1
+INNODB_STRICT_MODE                0
+INNODB_DEFAULT_ROW_FORMAT        dynamic
+INNODB_FILE_PER_TABLE            1
+CHECK_CONSTRAINT_CHECKS          1
+FOREIGN_KEY_CHECKS               1
+TIME_ZONE                        SYSTEM
+SYSTEM_TIME_ZONE                 UTC
+MAX_ALLOWED_PACKET               1073741824
+AUTOCOMMIT                       1
+TRANSACTION_ISOLATION             READ-COMMITTED
+GLOBAL_READ_ONLY                 OFF
+SCHEMA_DEFAULT_CHARSET           utf8mb4
+SCHEMA_DEFAULT_COLLATION         utf8mb4_unicode_ci
+COUNT_TABLES / SEQUENCES / VIEWS / ROUTINES / TRIGGERS / EVENTS   0 / 0 / 0 / 0 / 0 / 0
+SCHEMA_EMPTY                     PASS
+MIGRATION_HISTORY_TABLE          none
+GRANT USAGE ON *.* TO <current_user> IDENTIFIED [REDACTED]
+GRANT ALL PRIVILEGES ON `u952857351\_fintrackstage`.* TO <current_user>
+PRIVS_MIGRATION                  PASS
+PRIVS_RUNTIME                    PASS
+GLOBAL_PRIVS_BEYOND_USAGE        none
+ENGINE_MARIADB                   PASS
+VERSION_VS_TESTED                SAME(12.3.4)
+SQL_MODE_VS_REHEARSAL            SAME
+SCHEMA_DEFAULTS_VS_REHEARSAL     SAME
+PREFLIGHT_OVERALL                PASS
+```
+
+**Package applicability: applicable to this fresh staging schema; not import
+approval.** Compared with the local rehearsal recorded above:
+
+- **Version matches**: hosted `12.3.4-MariaDB-log` and rehearsed
+  `12.3.4-MariaDB-ubu2404` are both MariaDB 12.3.4; the suffixes identify
+  build/logging details.
+- **SQL mode matches**: global and session mode are
+  `NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION`, matching the rehearsal.
+- **Character settings match**: host server and schema defaults are
+  `utf8mb4` / `utf8mb4_unicode_ci`, matching the rehearsal. Client,
+  connection, and result character sets are reported as `utf8mb4`; the
+  operator reports the connection settings match the rehearsal. Checks and
+  foreign keys are enabled.
+- **Schema is fresh**: all reported object counts are zero and no migration
+  history table exists, matching the package's fresh-install scope.
+- **Privileges are scoped**: the account has `ALL PRIVILEGES` on this schema
+  only, with no global privileges beyond `USAGE`; the operator's migration
+  and runtime privilege checks passed.
+
+T169 remains separately gated. Import still requires an approved backup and
+explicit import authorization. If approved, use only
+`fintrack-mariadb-fresh-v1` after this T168 preflight; do not import the
+repository's MariaDB-incompatible `014` and `016` directly. The host and
+rehearsal both use non-strict SQL mode; the application must not rely on the
+database to reject invalid or truncated values.
+
 ### Known follow-ups before the next release
 
 - `public/index.php` hardcodes `releases/e546b93f`, which breaks local runs;
@@ -548,3 +634,6 @@ versions fail there.
   `provision-profile` requires an existing user ID. Define and review the
   first-user procedure before T167's sign-in check.
 - Characterize the apex `/fintrack/<dotfile>` `200` responses as part of T167.
+- Review application validation and persistence assumptions under non-strict
+  SQL mode; treat this as hardening work, not a blocker for package
+  applicability.
