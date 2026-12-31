@@ -1,33 +1,3 @@
-<!--
-Sync Impact Report
-- Version change: 0.0.0 -> 1.0.0
-- Modified principles: template placeholders -> I. Privacy and Security First;
-  II. Financial Correctness and Transparency;
-  III. Configurable and Non-Authoritative Zakat Estimates;
-  IV. Data Integrity and Safe Historical Seeding;
-  V. Runtime and Hosting Compatibility;
-  VI. Reliable Testing and Maintainable Implementation;
-  VII. Safe GitHub-to-Hostinger Release Process;
-  VIII. Focused Scope and Usable Experience
-- Added sections: Additional Constraints; Development Workflow
-- Removed sections: none
-- Follow-up TODOs: RATIFICATION_DATE (original adoption date is unknown)
--->
-
-<!--
-Sync Impact Report
-- Version change: 1.0.0 -> 2.0.0
-- Modified principles: I. Privacy and Security First; IV. Data Integrity and
-  Safe Historical Seeding; VI. Reliable Testing and Maintainable Implementation;
-  VIII. Focused Scope and Usable Experience
-- Amendment: remove the in-app CSV/Excel import obligation. Historical workbook
-  data is prepared outside the application as a private, rerunnable SQL seed
-  against the canonical MySQL schema. Preserve validation, idempotency,
-  reconciliation, ownership, privacy, and financial-correctness requirements.
-- Removed sections: none
-- Follow-up TODOs: RATIFICATION_DATE (original adoption date is unknown)
--->
-
 # FinTrack Constitution
 
 ## Core Principles
@@ -137,9 +107,30 @@ reconciled without exposing source documents.
 
 ### V. Runtime and Hosting Compatibility
 
-The application MUST use PHP and MySQL, local development MUST use Laragon, and
-production deployment MUST target the user's Hostinger plan. The application
-MUST run behind Cloudflare.
+The application MUST use PHP and MySQL, and production deployment MUST target
+the user's Hostinger plan. The application MUST run behind Cloudflare. Local
+development and automated tests MUST use Docker Compose to mirror the verified
+Hostinger facts recorded in `docs/hostinger-facts.md`:
+
+- Use the same PHP minor and patch version where an image exists, the same
+  loaded extensions, and a FastCGI/FPM SAPI that honors `.user.ini`.
+- Use Apache with `.htaccess` enabled through `AllowOverride All` as the
+  LiteSpeed stand-in.
+- Use the same MariaDB version and server variables.
+- Reproduce the same public/private directory layout.
+
+Laragon MAY be used optionally but MUST NOT be treated as a supported
+verification target. An automated parity check MUST pass before staging or
+production deployment.
+
+LiteSpeed and LVE behavior, ICU and OpenSSL builds, Cloudflare, and `/dev/fd`
+are known differences that the local environment cannot reproduce. These
+differences MUST be covered by checks against staging over HTTPS, as in T167.
+Host facts MUST be re-captured with the read-only facts script and
+`docs/hostinger-facts.md` updated before each production release.
+
+Scripts that run on the host MUST NOT use process substitution and MUST run
+with Bash 4.4. A static check MUST enforce both requirements.
 
 - Exact PHP, MySQL, extension, and resource-limit compatibility MUST be verified
   for local and production environments before implementation relies on them.
@@ -285,4 +276,4 @@ plans, tasks, implementation, and reviews MUST comply with it.
 - Unresolved policy questions MUST remain explicit constraints or TODOs rather
   than guessed requirements.
 
-**Version**: 3.0.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-31
+**Version**: 3.1.0 | **Ratified**: 2026-12-13 | **Last Amended**: 2026-12-31
